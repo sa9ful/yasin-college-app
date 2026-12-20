@@ -96,5 +96,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isSuper();
     }
+
+    // One +1 per phone, ever. Only the Super Admin can see the totals.
+    match /stats/app {
+      allow read: if isSuper();
+      allow create: if request.resource.data.keys().hasOnly(['installs']) &&
+        request.resource.data.installs == 1;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['installs']) &&
+        request.resource.data.installs == resource.data.installs + 1;
+    }
   }
 }

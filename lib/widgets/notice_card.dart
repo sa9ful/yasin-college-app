@@ -83,6 +83,18 @@ class NoticeCard extends StatelessWidget {
                         children: [
                           CategoryChip(notice.category),
                           const SizedBox(width: 6),
+                          if (notice.kind != NoticeKind.notice) ...[
+                            Flexible(
+                              child: Text(
+                                context.tr(notice.kind.bn, notice.kind.en),
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           if (notice.isNew()) const NewBadge(),
                           const Spacer(),
                           if (notice.pinned)

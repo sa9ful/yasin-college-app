@@ -12,9 +12,14 @@ import '../../models/notice.dart';
 /// Create or edit a notice, with file attachments from the gallery or
 /// the file manager (images, PDF, Word, Excel, PowerPoint).
 class NoticeEditorScreen extends StatefulWidget {
-  const NoticeEditorScreen({super.key, required this.user, this.notice});
+  const NoticeEditorScreen(
+      {super.key,
+      required this.user,
+      this.notice,
+      this.initialKind = NoticeKind.notice});
 
   final AppUser user;
+  final NoticeKind initialKind;
   final Notice? notice;
 
   @override
@@ -35,6 +40,7 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
   late final _bodyEn = TextEditingController(text: widget.notice?.bodyEn);
   late NoticeCategory _category =
       widget.notice?.category ?? widget.user.role.noticeCategories.first;
+  late NoticeKind _kind = widget.notice?.kind ?? widget.initialKind;
   late bool _pinned = widget.notice?.pinned ?? false;
   late DateTime _date = widget.notice?.publishedAt ?? DateTime.now();
   late final List<NoticeAttachment> _attachments = [
@@ -152,6 +158,7 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
         bodyBn: _bodyBn.text.trim(),
         bodyEn: _bodyEn.text.trim(),
         category: _category,
+        kind: _kind,
         publishedAt: _date,
         pinned: _pinned,
         attachments: _attachments,
@@ -273,6 +280,22 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
                     label: Text(context.tr(c.bn, c.en)),
                     selected: _category == c,
                     onSelected: (_) => setState(() => _category = c),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(context.tr('ধরন', 'Type'),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final k in NoticeKind.values)
+                  ChoiceChip(
+                    label: Text(context.tr(k.bn, k.en)),
+                    selected: _kind == k,
+                    onSelected: (_) => setState(() => _kind = k),
                   ),
               ],
             ),

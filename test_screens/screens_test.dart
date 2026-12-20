@@ -14,6 +14,10 @@ import 'package:yasin_college/screens/notice_detail_screen.dart';
 import 'package:yasin_college/screens/notices_screen.dart';
 import 'package:yasin_college/screens/splash_screen.dart';
 import 'package:yasin_college/data/repositories.dart';
+import 'package:yasin_college/screens/student_corner_screen.dart';
+import 'package:yasin_college/screens/cv/cv_data.dart';
+import 'package:yasin_college/screens/cv/cv_template.dart';
+import 'package:yasin_college/screens/cv/cv_preview_screen.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final loader = FontLoader(family);
@@ -80,5 +84,59 @@ void main() {
     final first = (await noticeRepository.watchNotices().first).first;
     await shot(tester, '5_notice_detail', NoticeDetailScreen(notice: first));
     await shot(tester, '6_about', const AboutScreen(), height: 1300);
+    await shot(tester, '7_student_corner', const StudentCornerScreen(),
+        height: 1000);
+    final demo = CvData()
+      ..name = 'Rahim Uddin'
+      ..headline = 'BA (Hons) in Accounting | Office & Computer Skills'
+      ..mobile = '01XXXXXXXXX'
+      ..email = 'rahim@example.com'
+      ..address = 'Faridpur Sadar, Faridpur,\nDhaka, Bangladesh'
+      ..summary =
+          'Accounting graduate with practical experience in office work, bookkeeping and customer service. Quick learner, punctual and comfortable with computers, looking for an entry-level role where I can grow.'
+      ..skills =
+          'MS Word, Excel & PowerPoint\nBookkeeping\nCommunication\nTime Management\nTeamwork\nProblem Solving\nBangla & English Typing'
+      ..languages = 'Bengali – Native\nEnglish – Fluent'
+      ..interests = 'Reading\nTravelling\nVolunteering'
+      ..experiences = [
+        CvExperience(
+            title: 'Office Assistant',
+            org: 'ABC Trading, Faridpur',
+            period: '2024 – Present',
+            points:
+                'Keep daily sales and purchase records.\nPrepare invoices and letters on the computer.\nHelp customers by phone and in person.'),
+        CvExperience(
+            title: 'Computer Operator',
+            org: 'XYZ Computer Point',
+            period: '2021 – 2023',
+            points:
+                'Handled online applications and form submissions.\nDid photo editing and document typing.'),
+      ]
+      ..educations = [
+        CvEducation(
+            degree: 'BA (Hons) in Accounting',
+            institute: 'Govt. Yasin College, Faridpur',
+            years: '2020 – 2021',
+            result: 'CGPA 3.40',
+            passYear: '2025'),
+        CvEducation(
+            degree: 'Higher Secondary Certificate (HSC)',
+            institute: 'Govt. Yasin College, Faridpur',
+            result: 'GPA 4.83 / 5.00',
+            passYear: '2020'),
+        CvEducation(
+            degree: 'Secondary School Certificate (SSC)',
+            institute: 'Faridpur Zilla School',
+            result: 'GPA 5.00 / 5.00',
+            passYear: '2018'),
+      ];
+    await shot(tester, '8_cv_preview', CvPreviewScreen(data: demo));
+    await shot(
+        tester,
+        '9_cv_page',
+        Scaffold(
+            body: SingleChildScrollView(
+                child: FittedBox(child: CvTemplate(data: demo)))),
+        height: 412 * 842 / 595);
   });
 }

@@ -226,6 +226,34 @@ class StorageService {
     }
   }
 
+  /// Gets an attachment onto the phone once (database chunks or a web
+  /// link) and reuses the saved copy afterwards.
+  static Future<File> fetchFile(String url, String fileName,
+      {void Function(double)? onProgress}) async {
+    if (isFirestoreFile(url)) {
+      return downloadFirestoreFile(url,
+          fileName: fileName, onProgress: onProgress);
+    }
+    var h = 0x811c9dc5; // FNV-1a, stable between app runs
+    for (final c in url.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    final key = h.toRadixString(16);
+    final dir =
+        Directory('${(await getApplicationSupportDirectory()).path}/files');
+    final cached = File('${dir.path}/${_safe('w${key}_$fileName')}');
+    if (await cached.exists() && await cached.length() > 0) return cached;
+    return downloadUrl(url, 'w${key}_$fileName', onProgress: onProgress);
+  }
+
+  /// Lets the user save a copy where they like (Downloads by default).
+  /// Returns false if they cancelled.
+  static Future<bool> saveCopy(String fileName, Uint8List bytes) async {
+    final path = await FilePicker.saveFile(
+        dialogTitle: fileName, fileName: fileName, bytes: bytes);
+    return path != null;
+  }
+
   /// Opens a downloaded file with the phone's viewer (PDF reader, Word, gallery…).
   static Future<bool> openLocal(File f) async =>
       (await OpenFilex.open(f.path)).type == ResultType.done;

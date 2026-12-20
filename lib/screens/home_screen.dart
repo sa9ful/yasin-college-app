@@ -4,11 +4,10 @@ import '../core/app_colors.dart';
 import '../core/college_info.dart';
 import '../core/language.dart';
 import '../core/links.dart';
-import '../data/repositories.dart';
 import '../models/notice.dart';
 import '../widgets/feature_tile.dart';
 import '../widgets/language_toggle.dart';
-import '../widgets/notice_card.dart';
+import '../widgets/credit_badge.dart';
 import '../auth/auth_service.dart';
 import 'about_screen.dart';
 import 'admin/admin_home_screen.dart';
@@ -17,7 +16,8 @@ import 'fees_screen.dart';
 import 'update_sheet.dart';
 import 'contact_screen.dart';
 import 'links_screen.dart';
-import 'notice_detail_screen.dart';
+import 'cv/cv_form_screen.dart';
+import 'student_corner_screen.dart';
 import 'notices_screen.dart';
 
 class _Feature {
@@ -51,10 +51,18 @@ final _features = <_Feature>[
       const Color(0xFF169B47), (c) => _push(c, const FeesScreen())),
   _Feature('ভর্তি ফি', 'Admission Fee', Icons.payments_rounded,
       const Color(0xFF2E8B6E), (c) => _push(c, const FeesScreen())),
-  _Feature('ফর্ম ডাউনলোড', 'Form Download', Icons.file_download_rounded,
-      const Color(0xFF4F55D8), showComingSoon),
-  _Feature('ক্লাস রুটিন', 'Class Routine', Icons.calendar_month_rounded,
-      const Color(0xFFD9822B), showComingSoon),
+  _Feature(
+      'ফর্ম ডাউনলোড',
+      'Form Download',
+      Icons.file_download_rounded,
+      const Color(0xFF4F55D8),
+      (c) => _push(c, const NoticesScreen(kind: NoticeKind.form))),
+  _Feature(
+      'ক্লাস রুটিন',
+      'Class Routine',
+      Icons.calendar_month_rounded,
+      const Color(0xFFD9822B),
+      (c) => _push(c, const NoticesScreen(kind: NoticeKind.classRoutine))),
   _Feature('গুরুত্বপূর্ণ লিংক', 'Important Links', Icons.public_rounded,
       const Color(0xFF1D7FA8), (c) => _push(c, const LinksScreen())),
   _Feature('কলেজ পরিচিতি', 'About College', Icons.account_balance_rounded,
@@ -68,7 +76,27 @@ final _features = <_Feature>[
   _Feature('যোগাযোগ', 'Contact', Icons.phone_in_talk_rounded,
       const Color(0xFF169B47), (c) => _push(c, const ContactScreen())),
   _Feature('শিক্ষার্থী কর্নার', 'Student Corner', Icons.groups_rounded,
-      const Color(0xFFD9475B), showComingSoon),
+      const Color(0xFFD9475B), (c) => _push(c, const StudentCornerScreen())),
+  _Feature('ফ্রি সিভি তৈরি', 'Free CV Maker', Icons.badge_rounded,
+      const Color(0xFF0B5E7A), (c) => _push(c, const CvFormScreen())),
+  _Feature(
+      'পরীক্ষার রুটিন',
+      'Exam Routine',
+      Icons.event_note_rounded,
+      const Color(0xFFC2410C),
+      (c) => _push(c, const NoticesScreen(kind: NoticeKind.examRoutine))),
+  _Feature(
+      'সিলেবাস',
+      'Syllabus',
+      Icons.library_books_rounded,
+      const Color(0xFF6D4AB0),
+      (c) => _push(c, const NoticesScreen(kind: NoticeKind.syllabus))),
+  _Feature(
+      'পুরনো প্রশ্ন',
+      'Old Questions',
+      Icons.quiz_rounded,
+      const Color(0xFF0E7C66),
+      (c) => _push(c, const NoticesScreen(kind: NoticeKind.questions))),
 ];
 
 class HomeScreen extends StatefulWidget {
@@ -84,8 +112,6 @@ class _HomeScreenState extends State<HomeScreen>
     vsync: this,
     duration: const Duration(milliseconds: 1100),
   )..forward();
-
-  late final Stream<List<Notice>> _notices = noticeRepository.watchNotices();
 
   @override
   void dispose() {
@@ -168,18 +194,7 @@ class _HomeScreenState extends State<HomeScreen>
               },
             ),
             const SizedBox(height: 18),
-            _stagger(0.5, _LatestNotices(stream: _notices)),
-            const SizedBox(height: 24),
-            Center(
-              child: Text(
-                context.tr(
-                  'EIIN: ${toBnDigits(CollegeInfo.eiin)}  •  কলেজ কোড: ${toBnDigits(CollegeInfo.nuCollegeCode)}',
-                  'EIIN: ${CollegeInfo.eiin}  •  College code: ${CollegeInfo.nuCollegeCode}',
-                ),
-                style: const TextStyle(
-                    fontSize: 12.5, color: AppColors.textSecondary),
-              ),
-            ),
+            _stagger(0.6, const CreditBadge()),
           ],
         ),
       ),
@@ -221,69 +236,6 @@ class _Header extends StatelessWidget {
           style: const TextStyle(fontSize: 14, color: AppColors.primary),
         ),
       ],
-    );
-  }
-}
-
-class _LatestNotices extends StatelessWidget {
-  const _LatestNotices({required this.stream});
-  final Stream<List<Notice>> stream;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: AppColors.sky.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.notifications_active_rounded,
-                  color: AppColors.primary),
-              const SizedBox(width: 8),
-              Text(
-                context.tr('সর্বশেষ নোটিশ', 'Latest Notices'),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => _push(context, const NoticesScreen()),
-                child: Text(context.tr('সব দেখুন', 'See all')),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          StreamBuilder<List<Notice>>(
-            stream: stream,
-            builder: (context, snap) {
-              if (!snap.hasData) {
-                return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              final latest = snap.data!.take(3).toList();
-              return Column(
-                children: [
-                  for (final n in latest) ...[
-                    NoticeCard(
-                      notice: n,
-                      onTap: () =>
-                          _push(context, NoticeDetailScreen(notice: n)),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-              );
-            },
-          ),
-        ],
-      ),
     );
   }
 }

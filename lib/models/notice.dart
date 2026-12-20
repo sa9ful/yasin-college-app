@@ -13,6 +13,26 @@ enum NoticeCategory {
           orElse: () => NoticeCategory.intermediate);
 }
 
+/// What a post is. Ordinary notices and the Student Corner items share the
+/// same collection, so the phone syncs them all with the same cheap reads.
+enum NoticeKind {
+  notice('নোটিশ', 'Notice'),
+  classRoutine('ক্লাস রুটিন', 'Class routine'),
+  examRoutine('পরীক্ষার রুটিন', 'Exam routine'),
+  syllabus('সিলেবাস', 'Syllabus'),
+  questions('পুরনো প্রশ্নপত্র', 'Previous questions'),
+  calendar('একাডেমিক ক্যালেন্ডার ও ছুটি', 'Academic calendar & holidays'),
+  scholarship('বৃত্তি ও উপবৃত্তি', 'Scholarships & stipends'),
+  form('ফর্ম ডাউনলোড', 'Forms');
+
+  const NoticeKind(this.bn, this.en);
+  final String bn;
+  final String en;
+
+  static NoticeKind fromName(String? name) => NoticeKind.values
+      .firstWhere((k) => k.name == name, orElse: () => NoticeKind.notice);
+}
+
 enum AttachmentType { pdf, image, document, link }
 
 /// Guess the attachment type from a file name.
@@ -60,7 +80,10 @@ class Notice {
     this.attachments = const [],
     this.createdBy = '',
     this.createdByName = '',
+    this.kind = NoticeKind.notice,
   });
+
+  final NoticeKind kind;
 
   final String id;
   final String titleBn;
@@ -88,6 +111,7 @@ class Notice {
         attachments: attachments,
         createdBy: createdBy,
         createdByName: createdByName,
+        kind: kind,
       );
 
   /// Notices from the last 7 days get a "new" badge.
@@ -137,6 +161,7 @@ class Notice {
           .toList(),
       createdBy: map['createdBy'] as String? ?? '',
       createdByName: map['createdByName'] as String? ?? '',
+      kind: NoticeKind.fromName(map['kind'] as String?),
     );
   }
 
@@ -151,6 +176,7 @@ class Notice {
         'attachments': attachments.map((a) => a.toMap()).toList(),
         'createdBy': createdBy,
         'createdByName': createdByName,
+        'kind': kind.name,
       };
 }
 

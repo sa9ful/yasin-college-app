@@ -29,3 +29,8 @@
   3. Storage → Rules-এ `storage.rules` ফাইলের লেখা বসিয়ে Publish
   4. অ্যাপে সুপার অ্যাডমিন → "ফাইল রাখার জায়গা" → Firebase Storage
 - আগের ফাইলগুলো যেখানে ছিল সেখান থেকেই খুলবে।
+
+## v1.2 additions
+- `notices.kind`: `notice` (default) or a Student Corner list: `classRoutine`, `examRoutine`, `syllabus`, `questions`, `calendar`, `scholarship`, `form`. Same collection and same cheap sync, so no extra reads.
+- `stats/app.installs`: each phone adds +1 once (1 write per phone, ever). Only the Super Admin can read it. The staff counts use `count()` queries (about 1 read each).
+- CV maker works fully on the phone; nothing is stored in Firebase.

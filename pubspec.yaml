@@ -1,7 +1,7 @@
 name: yasin_college
 description: "সরকারী ইয়াছিন কলেজ, ফরিদপুর - official style mobile app (notices, admission links, college info)."
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.6.0
@@ -19,6 +19,8 @@ dependencies:
   package_info_plus: ^9.0.1
   path_provider: ^2.1.5
   open_filex: ^5.0.0
+  pdfx: 2.9.2
+  pdf: ^3.11.3
 
 dev_dependencies:
   flutter_test:

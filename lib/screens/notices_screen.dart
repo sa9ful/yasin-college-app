@@ -10,7 +10,11 @@ import 'notice_detail_screen.dart';
 /// Notice board with category tabs (All / Intermediate / Honours / Degree)
 /// and search.
 class NoticesScreen extends StatefulWidget {
-  const NoticesScreen({super.key, this.initialCategory});
+  const NoticesScreen(
+      {super.key, this.initialCategory, this.kind = NoticeKind.notice});
+
+  /// Ordinary notices, or one of the Student Corner lists.
+  final NoticeKind kind;
 
   final NoticeCategory? initialCategory;
 
@@ -42,7 +46,9 @@ class _NoticesScreenState extends State<NoticesScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('নোটিশ বোর্ড', 'Notice Board')),
+        title: Text(widget.kind == NoticeKind.notice
+            ? context.tr('নোটিশ বোর্ড', 'Notice Board')
+            : context.tr(widget.kind.bn, widget.kind.en)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(116),
           child: Column(
@@ -54,7 +60,7 @@ class _NoticesScreenState extends State<NoticesScreen>
                   onChanged: (v) => setState(() => _query = v),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: context.tr('নোটিশ খুঁজুন…', 'Search notices…'),
+                    hintText: context.tr('খুঁজুন…', 'Search…'),
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _query.isEmpty
                         ? null
@@ -126,6 +132,7 @@ class _NoticesScreenState extends State<NoticesScreen>
               for (final c in _tabs)
                 _NoticeList(
                   notices: all
+                      .where((n) => n.kind == widget.kind)
                       .where((n) => c == null || n.category == c)
                       .where((n) => n.matches(_query))
                       .toList(),

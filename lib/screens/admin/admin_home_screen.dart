@@ -4,6 +4,7 @@ import '../../auth/auth_service.dart';
 import '../../core/app_colors.dart';
 import '../../core/language.dart';
 import '../../data/repositories.dart';
+import '../../data/stats_service.dart';
 import '../../data/storage_service.dart';
 import '../../models/app_user.dart';
 import '../../models/notice.dart';
@@ -101,6 +102,10 @@ class _AdminBody extends StatelessWidget {
                   ),
                 ]),
               ),
+              if (role.canManageUsers) ...[
+                const SizedBox(height: 12),
+                const _StatsCard(),
+              ],
               const SizedBox(height: 14),
               Wrap(
                 spacing: 10,
@@ -261,5 +266,96 @@ class _ActionChip extends StatelessWidget {
             ]),
           ),
         ),
+      );
+}
+
+/// Super Admin only: how many phones have the app, and how many staff.
+class _StatsCard extends StatefulWidget {
+  const _StatsCard();
+
+  @override
+  State<_StatsCard> createState() => _StatsCardState();
+}
+
+class _StatsCardState extends State<_StatsCard> {
+  late Future<({int installs, int staff, int activeStaff})> _f =
+      StatsService.load();
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return FutureBuilder<({int installs, int staff, int activeStaff})>(
+      future: _f,
+      builder: (context, snap) {
+        String v(
+                int Function(({int installs, int staff, int activeStaff})) f) =>
+            snap.hasData ? formatNumber(f(snap.data!), lang) : '…';
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Icon(Icons.insights_rounded, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Text(context.tr('অ্যাপের ব্যবহার', 'App usage'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: context.tr('আবার দেখুন', 'Refresh'),
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: () => setState(() => _f = StatsService.load()),
+                  ),
+                ]),
+                if (snap.hasError)
+                  Text(
+                      context.tr('সংখ্যা আনা যায়নি', 'Could not load numbers'),
+                      style: const TextStyle(color: AppColors.textSecondary))
+                else
+                  Row(children: [
+                    _Stat(
+                        v((s) => s.installs),
+                        context.tr('মোট ব্যবহারকারী\n(ফোনে ইনস্টল)',
+                            'Total users\n(phones)')),
+                    _Stat(
+                        v((s) => s.staff),
+                        context.tr('শিক্ষক-কর্মচারী\n(অ্যাকাউন্ট)',
+                            'Staff\naccounts')),
+                    _Stat(
+                        v((s) => s.activeStaff),
+                        context.tr(
+                            'সক্রিয়\nশিক্ষক-কর্মচারী', 'Active\nstaff')),
+                  ]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.value, this.label);
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(children: [
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark)),
+          Text(label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.25)),
+        ]),
       );
 }
