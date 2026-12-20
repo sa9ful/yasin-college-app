@@ -23,19 +23,26 @@ class StatsService {
   }
 
   /// Installs, staff accounts, and staff accounts that are active.
-  /// Costs about 3 reads.
+  /// Costs about 4 reads.
   static Future<({int installs, int staff, int activeStaff})> load() async {
     final db = FirebaseFirestore.instance;
     final results = await Future.wait([
       _doc.get(const GetOptions(source: Source.server)),
       db.collection('users').count().get(),
       db.collection('users').where('active', isEqualTo: true).count().get(),
+      // The release robot is not a person: leave it out of the counts.
+      db
+          .collection('users')
+          .where('role', isEqualTo: 'publisher')
+          .count()
+          .get(),
     ]);
+    final robots = (results[3] as AggregateQuerySnapshot).count ?? 0;
     final s = results[0] as DocumentSnapshot<Map<String, dynamic>>;
     return (
       installs: (s.data()?['installs'] as num?)?.toInt() ?? 0,
-      staff: (results[1] as AggregateQuerySnapshot).count ?? 0,
-      activeStaff: (results[2] as AggregateQuerySnapshot).count ?? 0,
+      staff: ((results[1] as AggregateQuerySnapshot).count ?? 0) - robots,
+      activeStaff: ((results[2] as AggregateQuerySnapshot).count ?? 0) - robots,
     );
   }
 }

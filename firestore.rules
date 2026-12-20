@@ -12,6 +12,8 @@ service cloud.firestore {
     function activeStaff() { return hasProfile() && me().active == true; }
     function role() { return me().role; }
     function isSuper() { return activeStaff() && role() == 'superAdmin'; }
+    // Release robot: can only upload app files and publish config/app.
+    function isPublisher() { return activeStaff() && role() == 'publisher'; }
 
     // Must match UserRole.noticeCategories in the app.
     function canPost(cat) {
@@ -70,7 +72,7 @@ service cloud.firestore {
 
     match /config/app {
       allow read: if true;
-      allow write: if isSuper();
+      allow write: if isSuper() || isPublisher();
     }
 
     // Free-plan file storage: each file is split into ~700 KB chunks.

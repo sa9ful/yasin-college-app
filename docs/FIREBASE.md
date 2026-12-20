@@ -34,3 +34,8 @@
 - `notices.kind`: `notice` (default) or a Student Corner list: `classRoutine`, `examRoutine`, `syllabus`, `questions`, `calendar`, `scholarship`, `form`. Same collection and same cheap sync, so no extra reads.
 - `stats/app.installs`: each phone adds +1 once (1 write per phone, ever). Only the Super Admin can read it. The staff counts use `count()` queries (about 1 read each).
 - CV maker works fully on the phone; nothing is stored in Firebase.
+
+## Automatic update publishing (v1.3.1)
+- A "release robot" account (role `publisher`, Firestore rules `isPublisher()`) can only write `config/app`, app files and the storage counter.
+- `python3 tools/publish_release.py APK CODE NAME [NOTES]` signs in as the robot and publishes; its sign-in file is kept outside the repo (project files, `signing/release-robot.properties`).
+- Phones check once on open and every 6 h; if newer, a pop-up asks every 3 minutes.

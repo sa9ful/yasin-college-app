@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_colors.dart';
 import '../core/college_info.dart';
@@ -8,6 +9,7 @@ import '../models/notice.dart';
 import '../widgets/feature_tile.dart';
 import '../widgets/language_toggle.dart';
 import '../widgets/credit_badge.dart';
+import '../widgets/update_watcher.dart';
 import '../auth/auth_service.dart';
 import 'about_screen.dart';
 import 'admin/admin_home_screen.dart';
@@ -140,66 +142,95 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final bn = context.isBn;
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            Row(
-              children: [
-                _TopIcon(
-                  icon: Icons.person_rounded,
-                  tooltip: context.tr('স্টাফ লগইন', 'Staff login'),
-                  onTap: () => _push(
-                    context,
-                    AuthService.instance.currentUser.value != null
-                        ? const AdminHomeScreen()
-                        : const LoginScreen(),
-                  ),
+    return UpdateWatcher(
+        child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmExit(context);
+            },
+            child: Scaffold(
+              body: SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    Row(
+                      children: [
+                        _TopIcon(
+                          icon: Icons.person_rounded,
+                          tooltip: context.tr('স্টাফ লগইন', 'Staff login'),
+                          onTap: () => _push(
+                            context,
+                            AuthService.instance.currentUser.value != null
+                                ? const AdminHomeScreen()
+                                : const LoginScreen(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _TopIcon(
+                          icon: Icons.system_update_rounded,
+                          tooltip: context.tr('আপডেট', 'Update'),
+                          onTap: () => showUpdateSheet(context),
+                        ),
+                        const Spacer(),
+                        const LanguageToggle(),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _stagger(0, _Header(bn: bn)),
+                    const SizedBox(height: 26),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _features.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        mainAxisSpacing: 6,
+                        crossAxisSpacing: 4,
+                        mainAxisExtent: 118,
+                      ),
+                      itemBuilder: (context, i) {
+                        final f = _features[i];
+                        return _stagger(
+                          0.1 + i * 0.035,
+                          FeatureTile(
+                            icon: f.icon,
+                            color: f.color,
+                            label: bn ? f.bn : f.en,
+                            onTap: () => f.open(context),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    _stagger(0.6, const CreditBadge()),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _TopIcon(
-                  icon: Icons.system_update_rounded,
-                  tooltip: context.tr('আপডেট', 'Update'),
-                  onTap: () => showUpdateSheet(context),
-                ),
-                const Spacer(),
-                const LanguageToggle(),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _stagger(0, _Header(bn: bn)),
-            const SizedBox(height: 26),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _features.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 4,
-                mainAxisExtent: 118,
               ),
-              itemBuilder: (context, i) {
-                final f = _features[i];
-                return _stagger(
-                  0.1 + i * 0.035,
-                  FeatureTile(
-                    icon: f.icon,
-                    color: f.color,
-                    label: bn ? f.bn : f.en,
-                    onTap: () => f.open(context),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 18),
-            _stagger(0.6, const CreditBadge()),
-          ],
-        ),
-      ),
-    );
+            )));
   }
+}
+
+/// Back button on the dashboard: ask before leaving the app.
+Future<void> _confirmExit(BuildContext context) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: Image.asset('assets/images/logo.png', width: 64, height: 64),
+      title: Text(ctx.tr(
+          'আপনি কি অ্যাপ থেকে বের হতে চান?', 'Do you want to exit the app?')),
+      actionsAlignment: MainAxisAlignment.spaceEvenly,
+      actions: [
+        OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('না', 'No'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('হ্যাঁ', 'Yes'))),
+      ],
+    ),
+  );
+  if (leave == true) await SystemNavigator.pop();
 }
 
 class _Header extends StatelessWidget {
