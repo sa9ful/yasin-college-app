@@ -60,8 +60,9 @@ class CreditBadge extends StatelessWidget {
                           height: 1.2),
                     ),
                     Text(
-                      context.tr('অনার্স ২০২০-২০২১ শিক্ষাবর্ষের শিক্ষার্থীরা',
-                          'Honours 2020-21 session students'),
+                      context.tr(
+                          'বাংলা বিভাগ, অনার্স ২০২০-২০২১ শিক্ষাবর্ষের শিক্ষার্থীরা',
+                          'Bangla Dept., Honours 2020-21 session students'),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
