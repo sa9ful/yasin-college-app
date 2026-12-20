@@ -17,7 +17,6 @@ dependencies:
   firebase_storage: ^14.0.1
   file_picker: ^11.0.3
   package_info_plus: ^9.0.1
-  ota_update: ^6.0.0
   path_provider: ^2.1.5
   open_filex: ^5.0.0
 

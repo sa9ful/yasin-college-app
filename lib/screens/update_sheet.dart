@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:ota_update/ota_update.dart';
 
 import '../auth/auth_service.dart';
 import '../core/app_colors.dart';
@@ -40,7 +39,6 @@ class _UpdateSheetState extends State<_UpdateSheet>
   double _progress = 0;
   String _error = '';
   String _installed = '';
-  StreamSubscription<OtaEvent>? _sub;
 
   @override
   void initState() {
@@ -75,62 +73,40 @@ class _UpdateSheetState extends State<_UpdateSheet>
       _stage = _Stage.downloading;
       _progress = 0;
     });
-    if (StorageService.isFirestoreFile(r.apkUrl)) {
-      // Free-plan storage: fetch the chunks, then hand the APK to Android.
-      try {
-        final apk = await StorageService.downloadFirestoreFile(r.apkUrl,
-            fileName: 'yasin-college-${r.versionCode}.apk',
-            onProgress: (v) => mounted ? setState(() => _progress = v) : null);
-        if (!mounted) return;
-        setState(() => _stage = _Stage.installing);
-        final ok = await StorageService.openLocal(apk);
-        if (!ok && mounted) {
-          setState(() {
-            _stage = _Stage.error;
-            _error = 'PERMISSION';
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _stage = _Stage.error;
-            _error = '$e';
-          });
-        }
-      }
-      return;
-    }
-    _sub = OtaUpdate()
-        .execute(r.apkUrl,
-            destinationFilename: 'yasin-college-${r.versionCode}.apk')
-        .listen((e) {
+    try {
+      final name = 'yasin-college-${r.versionCode}.apk';
+      void progress(double v) => mounted ? setState(() => _progress = v) : null;
+      final apk = StorageService.isFirestoreFile(r.apkUrl)
+          ? await StorageService.downloadFirestoreFile(r.apkUrl,
+              fileName: name, onProgress: progress)
+          : await StorageService.downloadUrl(r.apkUrl, name,
+              onProgress: progress);
       if (!mounted) return;
       setState(() {
-        switch (e.status) {
-          case OtaStatus.DOWNLOADING:
-            _progress = (double.tryParse(e.value ?? '') ?? 0) / 100;
-          case OtaStatus.INSTALLING:
-            _stage = _Stage.installing;
-            _progress = 1;
-          default:
-            _stage = _Stage.error;
-            _error = '${e.status.name} ${e.value ?? ''}';
-        }
+        _stage = _Stage.installing;
+        _progress = 1;
       });
-    }, onError: (e) {
+      // Hands the APK to Android's installer.
+      final ok = await StorageService.openLocal(apk);
+      if (!ok && mounted) {
+        setState(() {
+          _stage = _Stage.error;
+          _error = 'PERMISSION';
+        });
+      }
+    } catch (e) {
       if (mounted) {
         setState(() {
           _stage = _Stage.error;
           _error = '$e';
         });
       }
-    });
+    }
   }
 
   @override
   void dispose() {
     _spin.dispose();
-    _sub?.cancel();
     super.dispose();
   }
 

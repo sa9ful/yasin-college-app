@@ -200,6 +200,32 @@ class StorageService {
     return out;
   }
 
+  /// Downloads any https file (e.g. an APK link) with progress.
+  static Future<File> downloadUrl(String url, String fileName,
+      {void Function(double)? onProgress}) async {
+    final dir =
+        Directory('${(await getApplicationSupportDirectory()).path}/files');
+    await dir.create(recursive: true);
+    final out = File('${dir.path}/${_safe(fileName)}');
+    final client = HttpClient();
+    try {
+      final res = await (await client.getUrl(Uri.parse(url))).close();
+      if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
+      final total = res.contentLength;
+      var got = 0;
+      final sink = out.openWrite();
+      await for (final chunk in res) {
+        sink.add(chunk);
+        got += chunk.length;
+        if (total > 0) onProgress?.call(got / total);
+      }
+      await sink.close();
+      return out;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Opens a downloaded file with the phone's viewer (PDF reader, Word, gallery…).
   static Future<bool> openLocal(File f) async =>
       (await OpenFilex.open(f.path)).type == ResultType.done;
