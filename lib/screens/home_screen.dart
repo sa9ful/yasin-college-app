@@ -173,9 +173,9 @@ class _Header extends StatelessWidget {
         Hero(
           tag: 'college-logo',
           child: Container(
-            width: 112,
-            height: 112,
-            padding: const EdgeInsets.all(10),
+            width: 128,
+            height: 128,
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(28),
