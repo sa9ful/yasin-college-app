@@ -9,7 +9,12 @@ import '../models/notice.dart';
 import '../widgets/feature_tile.dart';
 import '../widgets/language_toggle.dart';
 import '../widgets/notice_card.dart';
+import '../auth/auth_service.dart';
 import 'about_screen.dart';
+import 'admin/admin_home_screen.dart';
+import 'admin/login_screen.dart';
+import 'fees_screen.dart';
+import 'update_sheet.dart';
 import 'contact_screen.dart';
 import 'links_screen.dart';
 import 'notice_detail_screen.dart';
@@ -43,9 +48,9 @@ final _features = <_Feature>[
       const Color(0xFF0F9D8A),
       (c) => _push(c, LinksScreen(groups: const [resultLinks]))),
   _Feature('আবেদন ফি', 'Application Fee', Icons.receipt_long_rounded,
-      const Color(0xFF169B47), showComingSoon),
+      const Color(0xFF169B47), (c) => _push(c, const FeesScreen())),
   _Feature('ভর্তি ফি', 'Admission Fee', Icons.payments_rounded,
-      const Color(0xFF2E8B6E), showComingSoon),
+      const Color(0xFF2E8B6E), (c) => _push(c, const FeesScreen())),
   _Feature('ফর্ম ডাউনলোড', 'Form Download', Icons.file_download_rounded,
       const Color(0xFF4F55D8), showComingSoon),
   _Feature('ক্লাস রুটিন', 'Class Routine', Icons.calendar_month_rounded,
@@ -114,8 +119,28 @@ class _HomeScreenState extends State<HomeScreen>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            const Align(
-                alignment: Alignment.centerRight, child: LanguageToggle()),
+            Row(
+              children: [
+                _TopIcon(
+                  icon: Icons.person_rounded,
+                  tooltip: context.tr('স্টাফ লগইন', 'Staff login'),
+                  onTap: () => _push(
+                    context,
+                    AuthService.instance.currentUser.value != null
+                        ? const AdminHomeScreen()
+                        : const LoginScreen(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _TopIcon(
+                  icon: Icons.system_update_rounded,
+                  tooltip: context.tr('আপডেট', 'Update'),
+                  onTap: () => showUpdateSheet(context),
+                ),
+                const Spacer(),
+                const LanguageToggle(),
+              ],
+            ),
             const SizedBox(height: 8),
             _stagger(0, _Header(bn: bn)),
             const SizedBox(height: 26),
@@ -172,23 +197,7 @@ class _Header extends StatelessWidget {
       children: [
         Hero(
           tag: 'college-logo',
-          child: Container(
-            width: 128,
-            height: 128,
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Image.asset('assets/images/logo.png'),
-          ),
+          child: Image.asset('assets/images/logo.png', width: 150, height: 150),
         ),
         const SizedBox(height: 14),
         Text(
@@ -277,4 +286,29 @@ class _LatestNotices extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TopIcon extends StatelessWidget {
+  const _TopIcon(
+      {required this.icon, required this.tooltip, required this.onTap});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: AppColors.sky,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(9),
+              child: Icon(icon, color: AppColors.primary, size: 22),
+            ),
+          ),
+        ),
+      );
 }

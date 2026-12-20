@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Roles live in users/{uid}.role:
+// superAdmin, accountant, intermediateTeacher, honoursTeacher, degreeTeacher
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function me() { return get(profilePath()).data; }
+    function activeStaff() { return hasProfile() && me().active == true; }
+    function role() { return me().role; }
+    function isSuper() { return activeStaff() && role() == 'superAdmin'; }
+
+    // Must match UserRole.noticeCategories in the app.
+    function canPost(cat) {
+      return activeStaff() && (
+        role() in ['superAdmin', 'accountant'] ||
+        (role() == 'intermediateTeacher' && cat == 'intermediate') ||
+        (role() == 'honoursTeacher' && cat == 'honours') ||
+        (role() == 'degreeTeacher' && cat == 'degree'));
+    }
+    function canEditExisting(data) {
+      return canPost(data.category) &&
+        (role() != 'accountant' || data.createdBy == request.auth.uid);
+    }
+    function validNotice(d) {
+      return d.titleBn is string && d.titleBn.size() > 0 && d.titleBn.size() < 500 &&
+        d.category in ['intermediate', 'honours', 'degree'] &&
+        d.pinned is bool && d.attachments is list && d.attachments.size() <= 20;
+    }
+
+    match /notices/{id} {
+      allow read: if true;
+      allow create: if canPost(request.resource.data.category) &&
+        validNotice(request.resource.data) &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update: if canEditExisting(resource.data) &&
+        canPost(request.resource.data.category) &&
+        validNotice(request.resource.data) &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if canEditExisting(resource.data);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
+      // First Super Admin: only while setup is not done, together with config/setup.
+      allow create: if isSuper() || (
+        signedIn() && request.auth.uid == uid &&
+        request.resource.data.role == 'superAdmin' &&
+        request.resource.data.active == true &&
+        !exists(/databases/$(database)/documents/config/setup) &&
+        existsAfter(/databases/$(database)/documents/config/setup));
+      allow update, delete: if isSuper() && request.auth.uid != uid;
+    }
+
+    match /fees/{id} {
+      allow read: if true;
+      allow write: if activeStaff() && role() in ['superAdmin', 'accountant'];
+    }
+
+    match /config/setup {
+      allow read: if true;
+      allow create: if signedIn() &&
+        request.resource.data.superAdmin == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superAdmin';
+      allow update, delete: if false;
+    }
+
+    match /config/app {
+      allow read: if true;
+      allow write: if isSuper();
+    }
+  }
+}

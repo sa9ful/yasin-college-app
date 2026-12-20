@@ -2,7 +2,7 @@ import '../models/notice.dart';
 import 'notice_repository.dart';
 
 /// Demo notices shown until Firestore is connected.
-class SampleNoticeRepository implements NoticeRepository {
+class SampleNoticeRepository extends NoticeRepository {
   SampleNoticeRepository({DateTime? now}) : _now = now ?? DateTime.now();
 
   final DateTime _now;

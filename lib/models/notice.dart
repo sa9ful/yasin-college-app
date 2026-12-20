@@ -13,7 +13,17 @@ enum NoticeCategory {
           orElse: () => NoticeCategory.intermediate);
 }
 
-enum AttachmentType { pdf, image, link }
+enum AttachmentType { pdf, image, document, link }
+
+/// Guess the attachment type from a file name.
+AttachmentType attachmentTypeFor(String fileName) {
+  final ext = fileName.split('.').last.toLowerCase();
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'].contains(ext)) {
+    return AttachmentType.image;
+  }
+  if (ext == 'pdf') return AttachmentType.pdf;
+  return AttachmentType.document;
+}
 
 class NoticeAttachment {
   const NoticeAttachment(
@@ -48,6 +58,8 @@ class Notice {
     required this.publishedAt,
     this.pinned = false,
     this.attachments = const [],
+    this.createdBy = '',
+    this.createdByName = '',
   });
 
   final String id;
@@ -59,6 +71,24 @@ class Notice {
   final DateTime publishedAt;
   final bool pinned;
   final List<NoticeAttachment> attachments;
+
+  /// Uid and display name of the staff member who posted it.
+  final String createdBy;
+  final String createdByName;
+
+  Notice copyWith({String? id}) => Notice(
+        id: id ?? this.id,
+        titleBn: titleBn,
+        titleEn: titleEn,
+        bodyBn: bodyBn,
+        bodyEn: bodyEn,
+        category: category,
+        publishedAt: publishedAt,
+        pinned: pinned,
+        attachments: attachments,
+        createdBy: createdBy,
+        createdByName: createdByName,
+      );
 
   /// Notices from the last 7 days get a "new" badge.
   bool isNew([DateTime? now]) =>
@@ -105,6 +135,8 @@ class Notice {
           .map((a) =>
               NoticeAttachment.fromMap(Map<String, dynamic>.from(a as Map)))
           .toList(),
+      createdBy: map['createdBy'] as String? ?? '',
+      createdByName: map['createdByName'] as String? ?? '',
     );
   }
 
@@ -117,6 +149,8 @@ class Notice {
         'publishedAt': publishedAt,
         'pinned': pinned,
         'attachments': attachments.map((a) => a.toMap()).toList(),
+        'createdBy': createdBy,
+        'createdByName': createdByName,
       };
 }
 

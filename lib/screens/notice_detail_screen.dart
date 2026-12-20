@@ -91,6 +91,7 @@ class NoticeDetailScreen extends StatelessWidget {
                         switch (a.type) {
                           AttachmentType.pdf => Icons.picture_as_pdf_rounded,
                           AttachmentType.image => Icons.image_rounded,
+                          AttachmentType.document => Icons.description_rounded,
                           AttachmentType.link => Icons.link_rounded,
                         },
                         color: a.type == AttachmentType.pdf
@@ -102,6 +103,8 @@ class NoticeDetailScreen extends StatelessWidget {
                     subtitle: Text(switch (a.type) {
                       AttachmentType.pdf => 'PDF',
                       AttachmentType.image => context.tr('ছবি', 'Image'),
+                      AttachmentType.document =>
+                        context.tr('ডকুমেন্ট', 'Document'),
                       AttachmentType.link => context.tr('লিংক', 'Link'),
                     }),
                     trailing: const Icon(Icons.open_in_new_rounded,

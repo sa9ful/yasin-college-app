@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// Needs the Blaze plan (Firebase Storage).
+service firebase.storage {
+  match /b/{bucket}/o {
+    function staff() {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+    function superAdmin() {
+      return staff() &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'superAdmin';
+    }
+
+    match /notices/{noticeId}/{file} {
+      allow read: if true;
+      allow create: if staff() && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if staff();
+    }
+
+    match /releases/{file} {
+      allow read: if true;
+      allow write: if superAdmin() && request.resource.size < 150 * 1024 * 1024;
+    }
+  }
+}
