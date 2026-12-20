@@ -59,6 +59,7 @@ class _PublishUpdateScreenState extends State<PublishUpdateScreen> {
     try {
       final url = _apk != null
           ? await StorageService.uploadApk(_apk!, code,
+              backend: await StorageService.currentBackend(),
               onProgress: (v) => mounted ? setState(() => _progress = v) : null)
           : _url.text.trim();
       await UpdateService.publish(AppRelease(

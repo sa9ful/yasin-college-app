@@ -150,24 +150,28 @@ class _NoticeList extends StatelessWidget {
         text: context.tr('কোনো নোটিশ পাওয়া যায়নি', 'No notices found'),
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: notices.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, i) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: Duration(milliseconds: 300 + 60 * i.clamp(0, 8)),
-        curve: Curves.easeOutCubic,
-        builder: (_, v, child) => Opacity(
-          opacity: v,
-          child: Transform.translate(
-              offset: Offset(0, 16 * (1 - v)), child: child),
-        ),
-        child: NoticeCard(
-          notice: notices[i],
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => NoticeDetailScreen(notice: notices[i]),
-          )),
+    return RefreshIndicator(
+      onRefresh: () => noticeRepository.refresh(force: true),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: notices.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, i) => TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: Duration(milliseconds: 300 + 60 * i.clamp(0, 8)),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, child) => Opacity(
+            opacity: v,
+            child: Transform.translate(
+                offset: Offset(0, 16 * (1 - v)), child: child),
+          ),
+          child: NoticeCard(
+            notice: notices[i],
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => NoticeDetailScreen(notice: notices[i]),
+            )),
+          ),
         ),
       ),
     );

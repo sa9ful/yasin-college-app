@@ -72,5 +72,29 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isSuper();
     }
+
+    // Free-plan file storage: each file is split into ~700 KB chunks.
+    match /files/{fileId} {
+      allow read: if true;
+      allow create: if activeStaff() && request.resource.data.uploadedBy == request.auth.uid;
+      allow delete: if activeStaff();
+      match /chunks/{n} {
+        allow read: if true;
+        allow create, delete: if activeStaff();
+      }
+    }
+
+    // noticesVersion changes on every notice save, so phones read 1 doc
+    // to know whether anything is new.
+    match /config/meta {
+      allow read: if true;
+      allow write: if activeStaff();
+    }
+
+    // Feature switches, e.g. which file storage to use.
+    match /config/features {
+      allow read: if true;
+      allow write: if isSuper();
+    }
   }
 }

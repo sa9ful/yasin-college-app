@@ -6,6 +6,7 @@ import 'package:ota_update/ota_update.dart';
 import '../auth/auth_service.dart';
 import '../core/app_colors.dart';
 import '../core/language.dart';
+import '../data/storage_service.dart';
 import '../data/update_service.dart';
 
 /// Bottom sheet that checks for a new version, downloads it with a
@@ -68,12 +69,37 @@ class _UpdateSheetState extends State<_UpdateSheet>
     }
   }
 
-  void _download() {
+  Future<void> _download() async {
     final r = _release!;
     setState(() {
       _stage = _Stage.downloading;
       _progress = 0;
     });
+    if (StorageService.isFirestoreFile(r.apkUrl)) {
+      // Free-plan storage: fetch the chunks, then hand the APK to Android.
+      try {
+        final apk = await StorageService.downloadFirestoreFile(r.apkUrl,
+            fileName: 'yasin-college-${r.versionCode}.apk',
+            onProgress: (v) => mounted ? setState(() => _progress = v) : null);
+        if (!mounted) return;
+        setState(() => _stage = _Stage.installing);
+        final ok = await StorageService.openLocal(apk);
+        if (!ok && mounted) {
+          setState(() {
+            _stage = _Stage.error;
+            _error = 'PERMISSION';
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _stage = _Stage.error;
+            _error = '$e';
+          });
+        }
+      }
+      return;
+    }
     _sub = OtaUpdate()
         .execute(r.apkUrl,
             destinationFilename: 'yasin-college-${r.versionCode}.apk')

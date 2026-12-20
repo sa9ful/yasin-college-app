@@ -4,6 +4,7 @@ import '../../auth/auth_service.dart';
 import '../../core/app_colors.dart';
 import '../../core/language.dart';
 import '../../data/repositories.dart';
+import '../../data/storage_service.dart';
 import '../../models/app_user.dart';
 import '../../models/notice.dart';
 import '../../widgets/notice_card.dart';
@@ -118,6 +119,12 @@ class _AdminBody extends StatelessWidget {
                       label: context.tr('ব্যবহারকারী', 'Users'),
                       onTap: () => _open(context, const StaffScreen()),
                     ),
+                  if (role.canManageUsers)
+                    _ActionChip(
+                      icon: Icons.cloud_rounded,
+                      label: context.tr('ফাইল রাখার জায়গা', 'File storage'),
+                      onTap: () => _chooseStorage(context),
+                    ),
                   if (role.canPublishUpdate)
                     _ActionChip(
                       icon: Icons.system_update_rounded,
@@ -170,6 +177,61 @@ class _AdminBody extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+Future<void> _chooseStorage(BuildContext context) async {
+  final bn = context.isBn;
+  final messenger = ScaffoldMessenger.of(context);
+  var current = await StorageService.currentBackend();
+  if (!context.mounted) return;
+  final picked = await showDialog<FileBackend>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: Text(
+            bn ? 'নতুন ফাইল কোথায় রাখা হবে?' : 'Where should new files go?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          RadioListTile<FileBackend>(
+            value: FileBackend.firestore,
+            groupValue: current,
+            onChanged: (v) => setLocal(() => current = v!),
+            title: Text(bn
+                ? 'ডেটাবেস (ফ্রি Spark প্ল্যান)'
+                : 'Database (free Spark plan)'),
+            subtitle:
+                Text(bn ? 'প্রতি ফাইল সর্বোচ্চ ১০ MB' : 'Up to 10 MB per file'),
+          ),
+          RadioListTile<FileBackend>(
+            value: FileBackend.firebase,
+            groupValue: current,
+            onChanged: (v) => setLocal(() => current = v!),
+            title: Text(bn
+                ? 'Firebase Storage (Blaze প্ল্যান)'
+                : 'Firebase Storage (Blaze plan)'),
+            subtitle: Text(bn
+                ? 'আগে Firebase-এ Blaze ও Storage চালু করতে হবে'
+                : 'Turn on Blaze and Storage in Firebase first'),
+          ),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(bn ? 'বাতিল' : 'Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, current),
+              child: Text(bn ? 'সংরক্ষণ' : 'Save')),
+        ],
+      ),
+    ),
+  );
+  if (picked == null) return;
+  try {
+    await StorageService.setBackend(picked);
+    messenger
+        .showSnackBar(SnackBar(content: Text(bn ? 'সংরক্ষণ হয়েছে' : 'Saved')));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(authErrorText(e, bn))));
   }
 }
 

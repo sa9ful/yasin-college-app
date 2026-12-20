@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
 import '../core/language.dart';
-import '../core/links.dart';
+import '../widgets/attachment_opener.dart';
 import '../models/notice.dart';
 import '../widgets/notice_card.dart';
 
@@ -109,18 +109,7 @@ class NoticeDetailScreen extends StatelessWidget {
                     }),
                     trailing: const Icon(Icons.open_in_new_rounded,
                         color: AppColors.primary),
-                    onTap: () {
-                      if (a.url.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(context.tr(
-                            'এটি নমুনা নোটিশ, আসল ফাইল যুক্ত হলে খুলবে',
-                            'Sample notice: the real file will open once added',
-                          )),
-                        ));
-                      } else {
-                        openLink(context, a.url);
-                      }
-                    },
+                    onTap: () => openAttachment(context, a),
                   ),
                 ),
               ),

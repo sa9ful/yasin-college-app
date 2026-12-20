@@ -43,6 +43,15 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
   final List<_PendingFile> _pending = [];
   late final String _id = widget.notice?.id ?? noticeRepository.newId();
   bool _saving = false;
+  FileBackend _backend = FileBackend.firestore;
+
+  @override
+  void initState() {
+    super.initState();
+    StorageService.currentBackend().then((b) {
+      if (mounted) setState(() => _backend = b);
+    });
+  }
 
   bool get _isNew => widget.notice == null;
 
@@ -57,16 +66,16 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
   Future<void> _pick({required bool gallery}) async {
     final files = await StorageService.pickNoticeFiles(fromGallery: gallery);
     if (!mounted) return;
-    final tooBig =
-        files.where((f) => f.size > StorageService.maxBytes).toList();
-    if (tooBig.isNotEmpty) {
+    final max = StorageService.maxBytesFor(_backend);
+    final mb = max ~/ (1024 * 1024);
+    if (files.any((f) => f.size > max)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr('২০ MB-এর বড় ফাইল দেওয়া যাবে না',
-              'Files over 20 MB are not allowed'))));
+          content: Text(context.tr(
+              '${toBnDigits('$mb')} MB-এর বড় ফাইল দেওয়া যাবে না',
+              'Files over $mb MB are not allowed'))));
     }
-    setState(() => _pending.addAll(files
-        .where((f) => f.size <= StorageService.maxBytes)
-        .map(_PendingFile.new)));
+    setState(() => _pending
+        .addAll(files.where((f) => f.size <= max).map(_PendingFile.new)));
   }
 
   Future<void> _addLink() async {
@@ -129,6 +138,7 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
     try {
       for (final p in [..._pending]) {
         final a = await StorageService.uploadNoticeFile(_id, p.file,
+            backend: _backend,
             onProgress: (v) => mounted ? setState(() => p.progress = v) : null);
         setState(() {
           _attachments.add(a);

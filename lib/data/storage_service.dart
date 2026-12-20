@@ -1,15 +1,34 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/notice.dart';
 
-/// Uploads notice attachments and app updates to Firebase Storage.
+/// Where uploaded files are kept.
+///
+/// * [firestore]: free Spark plan. Each file is split into ~700 KB chunks
+///   in `files/{id}/chunks/{n}`. Attachment URLs look like `fsfile://{id}`.
+/// * [firebase]: Firebase Storage (needs the Blaze plan).
+///
+/// The Super Admin switches this in the admin panel (`config/features`).
+/// Old files keep working after a switch because the URL says where they are.
+enum FileBackend { firestore, firebase }
+
 class StorageService {
   StorageService._();
 
-  static const maxBytes = 20 * 1024 * 1024; // 20 MB
+  static const fsScheme = 'fsfile://';
+  static const _chunkSize = 700 * 1024;
+
+  /// Max upload size per backend.
+  static int maxBytesFor(FileBackend b) =>
+      b == FileBackend.firestore ? 10 * 1024 * 1024 : 20 * 1024 * 1024;
 
   /// Images, PDF, Word, Excel and PowerPoint files.
   static const allowedExtensions = [
@@ -26,53 +45,162 @@ class StorageService {
     'pptx',
   ];
 
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static DocumentReference<Map<String, dynamic>> get _features =>
+      _db.doc('config/features');
+
+  /// One read, only when staff upload something.
+  static Future<FileBackend> currentBackend() async {
+    try {
+      final d = await _features.get();
+      return d.data()?['fileStorage'] == 'firebase'
+          ? FileBackend.firebase
+          : FileBackend.firestore;
+    } catch (_) {
+      return FileBackend.firestore;
+    }
+  }
+
+  static Future<void> setBackend(FileBackend b) =>
+      _features.set({'fileStorage': b.name}, SetOptions(merge: true));
+
   static Future<List<PlatformFile>> pickNoticeFiles(
       {bool fromGallery = false}) async {
     final result = await FilePicker.pickFiles(
       allowMultiple: true,
       type: fromGallery ? FileType.image : FileType.custom,
       allowedExtensions: fromGallery ? null : allowedExtensions,
+      // Shrinks photos before upload: fewer bytes, fewer chunks.
+      compressionQuality: fromGallery ? 70 : 0,
     );
     return result?.files ?? const [];
   }
 
-  /// Uploads [file] under `notices/{noticeId}/` and returns the attachment.
-  /// [onProgress] receives values from 0 to 1.
+  static String _safe(String name) =>
+      name.replaceAll(RegExp(r'[^\w\.\-\u0980-\u09FF ]'), '_');
+
+  /// Uploads a notice attachment and returns it.
   static Future<NoticeAttachment> uploadNoticeFile(
     String noticeId,
     PlatformFile file, {
+    required FileBackend backend,
     void Function(double)? onProgress,
   }) async {
     if (file.path == null) throw StateError('no-path');
-    if (file.size > maxBytes) throw StateError('too-large');
-    final safeName =
-        file.name.replaceAll(RegExp(r'[^\w\.\-\u0980-\u09FF ]'), '_');
-    final ref = FirebaseStorage.instance.ref(
-        'notices/$noticeId/${DateTime.now().millisecondsSinceEpoch}_$safeName');
-    final task = ref.putFile(File(file.path!));
-    task.snapshotEvents.listen((s) {
-      if (s.totalBytes > 0) onProgress?.call(s.bytesTransferred / s.totalBytes);
-    });
-    await task;
-    return NoticeAttachment(
+    final url = await _upload(
+      File(file.path!),
       name: file.name,
-      url: await ref.getDownloadURL(),
-      type: attachmentTypeFor(file.name),
+      backend: backend,
+      storagePath:
+          'notices/$noticeId/${DateTime.now().millisecondsSinceEpoch}_${_safe(file.name)}',
+      onProgress: onProgress,
     );
+    return NoticeAttachment(
+        name: file.name, url: url, type: attachmentTypeFor(file.name));
   }
 
   static Future<String> uploadApk(PlatformFile file, int versionCode,
-      {void Function(double)? onProgress}) async {
-    final ref =
-        FirebaseStorage.instance.ref('releases/yasin-college-$versionCode.apk');
-    final task = ref.putFile(
-      File(file.path!),
-      SettableMetadata(contentType: 'application/vnd.android.package-archive'),
-    );
-    task.snapshotEvents.listen((s) {
-      if (s.totalBytes > 0) onProgress?.call(s.bytesTransferred / s.totalBytes);
+          {required FileBackend backend, void Function(double)? onProgress}) =>
+      _upload(
+        File(file.path!),
+        name: 'yasin-college-$versionCode.apk',
+        backend: backend,
+        storagePath: 'releases/yasin-college-$versionCode.apk',
+        contentType: 'application/vnd.android.package-archive',
+        onProgress: onProgress,
+        maxBytes: 150 * 1024 * 1024,
+      );
+
+  static Future<String> _upload(
+    File file, {
+    required String name,
+    required FileBackend backend,
+    required String storagePath,
+    String? contentType,
+    void Function(double)? onProgress,
+    int? maxBytes,
+  }) async {
+    final size = await file.length();
+    if (size > (maxBytes ?? maxBytesFor(backend))) {
+      throw StateError('too-large');
+    }
+
+    if (backend == FileBackend.firebase) {
+      final ref = FirebaseStorage.instance.ref(storagePath);
+      final task = ref.putFile(
+          file,
+          contentType == null
+              ? null
+              : SettableMetadata(contentType: contentType));
+      task.snapshotEvents.listen((s) {
+        if (s.totalBytes > 0) {
+          onProgress?.call(s.bytesTransferred / s.totalBytes);
+        }
+      });
+      await task;
+      return ref.getDownloadURL();
+    }
+
+    // Firestore chunks, written ~10 at a time (one batch stays under 10 MB).
+    final bytes = await file.readAsBytes();
+    final doc = _db.collection('files').doc();
+    final total = (bytes.length / _chunkSize).ceil().clamp(1, 1 << 20);
+    await doc.set({
+      'name': name,
+      'size': bytes.length,
+      'chunks': total,
+      'uploadedBy': FirebaseAuth.instance.currentUser?.uid,
+      'createdAt': FieldValue.serverTimestamp(),
     });
-    await task;
-    return ref.getDownloadURL();
+    for (var start = 0; start < total; start += 10) {
+      final batch = _db.batch();
+      for (var i = start; i < total && i < start + 10; i++) {
+        final from = i * _chunkSize;
+        final to = (from + _chunkSize).clamp(0, bytes.length);
+        batch.set(doc.collection('chunks').doc('$i'), {
+          'i': i,
+          'data': Blob(Uint8List.sublistView(bytes, from, to)),
+        });
+      }
+      await batch.commit();
+      onProgress?.call(((start + 10).clamp(0, total)) / total);
+    }
+    return '$fsScheme${doc.id}';
   }
+
+  static bool isFirestoreFile(String url) => url.startsWith(fsScheme);
+
+  /// Downloads a `fsfile://` file once and keeps it on the phone, so opening
+  /// it again costs no reads.
+  static Future<File> downloadFirestoreFile(String url,
+      {String? fileName, void Function(double)? onProgress}) async {
+    final id = url.substring(fsScheme.length);
+    final dir =
+        Directory('${(await getApplicationSupportDirectory()).path}/files');
+    await dir.create(recursive: true);
+    final existing = dir
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.uri.pathSegments.last.startsWith('${id}_'));
+    if (existing.isNotEmpty) return existing.first;
+
+    final doc = _db.collection('files').doc(id);
+    final meta = (await doc.get()).data();
+    if (meta == null) throw StateError('missing');
+    final total = (meta['chunks'] as num).toInt();
+    final builder = BytesBuilder(copy: false);
+    for (var i = 0; i < total; i++) {
+      final c = await doc.collection('chunks').doc('$i').get();
+      builder.add((c.data()!['data'] as Blob).bytes);
+      onProgress?.call((i + 1) / total);
+    }
+    final name = _safe(fileName ?? meta['name'] as String? ?? 'file');
+    final out = File('${dir.path}/${id}_$name');
+    await out.writeAsBytes(builder.takeBytes(), flush: true);
+    return out;
+  }
+
+  /// Opens a downloaded file with the phone's viewer (PDF reader, Word, gallery…).
+  static Future<bool> openLocal(File f) async =>
+      (await OpenFilex.open(f.path)).type == ResultType.done;
 }

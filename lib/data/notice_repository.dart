@@ -5,6 +5,9 @@ abstract class NoticeRepository {
   /// Live list of all notices (pinned first, newest first).
   Stream<List<Notice>> watchNotices();
 
+  /// Checks the server for changes. Cheap: see FirestoreNoticeRepository.
+  Future<void> refresh({bool force = false}) async {}
+
   /// True when notices can be added/edited (a real database is connected).
   bool get canWrite => false;
 
