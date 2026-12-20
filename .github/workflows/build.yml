@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -26,18 +26,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: yasin-college-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-      - run: cp build/app/outputs/flutter-apk/app-release.apk yasin-college.apk
-      - name: Publish APK as a release (easy phone download)
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
-          name: APK build ${{ github.run_number }}
-          prerelease: ${{ github.ref != 'refs/heads/main' }}
-          files: yasin-college.apk
+      # Checks that both builds compile. The signed APK and AAB that people
+      # install are made with the private upload key outside GitHub.
+      - run: flutter build apk --release --flavor sideload
+      - run: flutter build appbundle --release --flavor play --dart-define=STORE=play

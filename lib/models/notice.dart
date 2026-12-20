@@ -81,7 +81,11 @@ class Notice {
     this.createdBy = '',
     this.createdByName = '',
     this.kind = NoticeKind.notice,
+    this.keepForever = false,
   });
+
+  /// Kept even after the 2-year automatic clean-up.
+  final bool keepForever;
 
   final NoticeKind kind;
 
@@ -112,6 +116,7 @@ class Notice {
         createdBy: createdBy,
         createdByName: createdByName,
         kind: kind,
+        keepForever: keepForever,
       );
 
   /// Notices from the last 7 days get a "new" badge.
@@ -162,6 +167,7 @@ class Notice {
       createdBy: map['createdBy'] as String? ?? '',
       createdByName: map['createdByName'] as String? ?? '',
       kind: NoticeKind.fromName(map['kind'] as String?),
+      keepForever: map['keepForever'] as bool? ?? false,
     );
   }
 
@@ -177,6 +183,7 @@ class Notice {
         'createdBy': createdBy,
         'createdByName': createdByName,
         'kind': kind.name,
+        'keepForever': keepForever,
       };
 }
 
@@ -189,3 +196,11 @@ List<Notice> sortNotices(Iterable<Notice> notices) {
     });
   return list;
 }
+
+/// Notices from year N are removed when year N+2 starts, so anything
+/// published before 1 January of last year has expired.
+DateTime noticeCutoff([DateTime? now]) =>
+    DateTime((now ?? DateTime.now()).year - 1, 1, 1);
+
+bool isExpired(Notice n, [DateTime? now]) =>
+    !n.keepForever && n.publishedAt.isBefore(noticeCutoff(now));

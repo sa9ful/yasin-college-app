@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/notice.dart';
 import 'notice_repository.dart';
+import 'storage_service.dart';
 
 /// Notices in the Firestore collection `notices`, tuned for very few reads.
 ///
@@ -26,6 +27,7 @@ class FirestoreNoticeRepository extends NoticeRepository {
 
   static const _kVersion = 'notices_version';
   static const _kSince = 'notices_synced_until';
+  static const _kCleaned = 'notices_cleaned_on';
   static const _minGap = Duration(minutes: 2);
 
   final _controller = StreamController<List<Notice>>.broadcast();
@@ -60,7 +62,8 @@ class FirestoreNoticeRepository extends NoticeRepository {
   void _emit(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     _last = sortNotices(docs
         .where((d) => d.data()['deleted'] != true)
-        .map((d) => Notice.fromMap(d.id, d.data())));
+        .map((d) => Notice.fromMap(d.id, d.data()))
+        .where((n) => !isExpired(n)));
     _controller.add(_last!);
   }
 
@@ -127,11 +130,62 @@ class FirestoreNoticeRepository extends NoticeRepository {
   }
 
   @override
-  Future<void> delete(String id) async {
-    final batch = _db.batch()
-      ..update(_col.doc(id),
-          {'deleted': true, 'updatedAt': FieldValue.serverTimestamp()});
-    await _bump(batch).commit();
+  Future<void> delete(String id) => deleteMany([id]);
+
+  /// Removes notices and their files. Each notice is left as a tiny
+  /// "deleted" marker so other phones drop it at their next sync.
+  /// Expired notices are removed outright (phones hide them anyway).
+  Future<void> deleteMany(List<String> ids, {bool hard = false}) async {
+    for (var start = 0; start < ids.length; start += 200) {
+      final part = ids.skip(start).take(200).toList();
+      final snaps = await Future.wait(part.map((id) => _col
+          .doc(id)
+          .get(const GetOptions(source: Source.cache))
+          .catchError((_) => _col.doc(id).get())));
+      for (final s in snaps) {
+        final atts = (s.data()?['attachments'] as List? ?? [])
+            .map((a) =>
+                NoticeAttachment.fromMap(Map<String, dynamic>.from(a as Map)))
+            .toList();
+        await StorageService.deleteFiles(atts);
+      }
+      final batch = _db.batch();
+      for (final id in part) {
+        if (hard) {
+          batch.delete(_col.doc(id));
+        } else {
+          batch.update(_col.doc(id), {
+            'deleted': true,
+            'attachments': [],
+            'bodyBn': '',
+            'bodyEn': '',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+      await _bump(batch).commit();
+    }
     await refresh(force: true);
+  }
+
+  /// Super Admin housekeeping, at most once a day: removes notices from
+  /// before 1 January of last year (unless "keep permanently"), with their
+  /// files. Costs one read per expired notice, nothing when there are none.
+  Future<int> autoCleanIfDue() async {
+    final prefs = await SharedPreferences.getInstance();
+    final today = DateTime.now();
+    final key = '${today.year}-${today.month}-${today.day}';
+    if (prefs.getString(_kCleaned) == key) return 0;
+    final old = await _col
+        .where('publishedAt',
+            isLessThan: Timestamp.fromDate(noticeCutoff(today)))
+        .get(const GetOptions(source: Source.server));
+    final ids = old.docs
+        .where((d) => d.data()['keepForever'] != true)
+        .map((d) => d.id)
+        .toList();
+    if (ids.isNotEmpty) await deleteMany(ids, hard: true);
+    await prefs.setString(_kCleaned, key);
+    return ids.length;
   }
 }

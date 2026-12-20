@@ -5,6 +5,16 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Release signing: android/key.properties on a build machine, or the
+// SIGNING_* environment variables in GitHub Actions. Never committed.
+def keyProps = new Properties()
+def keyPropsFile = rootProject.file("key.properties")
+if (keyPropsFile.exists()) {
+    keyPropsFile.withInputStream { keyProps.load(it) }
+}
+def signValue = { String prop, String env -> keyProps.getProperty(prop) ?: System.getenv(env) }
+def hasReleaseKey = signValue("storeFile", "SIGNING_STORE_FILE") != null
+
 android {
     namespace = "bd.gov.yasincollege.yasin_college"
     compileSdk = 36
@@ -25,16 +35,33 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile = file(signValue("storeFile", "SIGNING_STORE_FILE"))
+                storePassword = signValue("storePassword", "SIGNING_STORE_PASSWORD")
+                keyAlias = signValue("keyAlias", "SIGNING_KEY_ALIAS")
+                keyPassword = signValue("keyPassword", "SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // sideload: the APK shared by link, updates itself from the app.
+    // play: the Google Play build (AAB), updated by the Play Store.
+    flavorDimensions += "store"
+    productFlavors {
+        sideload { dimension = "store" }
+        play { dimension = "store" }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

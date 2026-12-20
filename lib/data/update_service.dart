@@ -57,5 +57,8 @@ class UpdateService {
     return release.versionCode > installed.code ? release : null;
   }
 
+  static Future<AppRelease?> current() async =>
+      AppRelease.fromMap((await _doc.get()).data());
+
   static Future<void> publish(AppRelease release) => _doc.set(release.toMap());
 }

@@ -5,6 +5,7 @@ import '../../auth/auth_service.dart';
 import '../../core/app_colors.dart';
 import '../../core/language.dart';
 import '../../data/storage_service.dart';
+import '../../models/notice.dart';
 import '../../data/update_service.dart';
 
 /// Super Admin: publish a new APK so every phone sees "Update now".
@@ -62,12 +63,20 @@ class _PublishUpdateScreenState extends State<PublishUpdateScreen> {
               backend: await StorageService.currentBackend(),
               onProgress: (v) => mounted ? setState(() => _progress = v) : null)
           : _url.text.trim();
+      final old = await UpdateService.current();
       await UpdateService.publish(AppRelease(
         versionCode: code,
         versionName: _name.text.trim().isEmpty ? '$code' : _name.text.trim(),
         apkUrl: url,
         notesBn: _notes.text.trim(),
       ));
+      // The previous APK is no longer needed: free its space.
+      if (old != null && old.apkUrl != url) {
+        await StorageService.deleteFiles([
+          NoticeAttachment(
+              name: 'old.apk', url: old.apkUrl, type: AttachmentType.document)
+        ]);
+      }
       messenger.showSnackBar(SnackBar(
           content: Text(bn ? 'আপডেট প্রকাশ হয়েছে' : 'Update published')));
       if (mounted) Navigator.pop(context);

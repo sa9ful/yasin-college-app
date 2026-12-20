@@ -105,5 +105,11 @@ service cloud.firestore {
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['installs']) &&
         request.resource.data.installs == resource.data.installs + 1;
     }
+
+    // Running total of file bytes, for the Super Admin's space chart.
+    match /stats/storage {
+      allow read: if isSuper();
+      allow write: if activeStaff();
+    }
   }
 }

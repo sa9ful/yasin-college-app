@@ -1,16 +1,47 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:in_app_update/in_app_update.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
 import '../core/app_colors.dart';
 import '../core/language.dart';
+import '../core/store.dart';
 import '../data/storage_service.dart';
 import '../data/update_service.dart';
 
 /// Bottom sheet that checks for a new version, downloads it with a
 /// spinning progress wheel and opens the installer.
-Future<void> showUpdateSheet(BuildContext context) => showModalBottomSheet(
+Future<void> showUpdateSheet(BuildContext context) =>
+    kPlayStore ? _playUpdate(context) : _sideloadSheet(context);
+
+/// Play build: Google Play downloads and installs the update itself
+/// (Play's own screen with progress). Play does not allow apps to
+/// install APKs on their own.
+Future<void> _playUpdate(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final upToDate =
+      context.tr('আপনার অ্যাপ সর্বশেষ সংস্করণে আছে', 'Your app is up to date');
+  messenger.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 1),
+      content: Text(
+          context.tr('নতুন সংস্করণ খোঁজা হচ্ছে…', 'Checking for updates…'))));
+  try {
+    final info = await InAppUpdate.checkForUpdate();
+    if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+      await InAppUpdate.performImmediateUpdate();
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(upToDate)));
+    }
+  } catch (_) {
+    // Not installed from Play (or Play unavailable): open the store page.
+    await launchUrl(Uri.parse(kPlayStoreUrl),
+        mode: LaunchMode.externalApplication);
+  }
+}
+
+Future<void> _sideloadSheet(BuildContext context) => showModalBottomSheet(
       context: context,
       isDismissible: true,
       backgroundColor: Colors.white,

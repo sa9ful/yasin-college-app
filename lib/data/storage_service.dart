@@ -165,7 +165,64 @@ class StorageService {
       await batch.commit();
       onProgress?.call(((start + 10).clamp(0, total)) / total);
     }
+    await _usage.set({'fileBytes': FieldValue.increment(bytes.length)},
+        SetOptions(merge: true));
     return '$fsScheme${doc.id}';
+  }
+
+  /// Running total of file bytes kept in the database (for the space chart).
+  static DocumentReference<Map<String, dynamic>> get _usage =>
+      _db.doc('stats/storage');
+
+  /// Deletes attachment files: database chunks, or Firebase Storage files.
+  /// Web links are left alone. Errors are ignored so a missing file never
+  /// blocks deleting the notice.
+  static Future<void> deleteFiles(Iterable<NoticeAttachment> atts) async {
+    for (final a in atts) {
+      try {
+        if (isFirestoreFile(a.url)) {
+          await deleteFirestoreFile(a.url);
+        } else if (a.url.contains('firebasestorage.googleapis.com') ||
+            a.url.startsWith('gs://')) {
+          await FirebaseStorage.instance.refFromURL(a.url).delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> deleteFirestoreFile(String url) async {
+    final doc = _db.collection('files').doc(url.substring(fsScheme.length));
+    final meta = (await doc.get()).data();
+    if (meta == null) return;
+    final total = (meta['chunks'] as num?)?.toInt() ?? 0;
+    final size = (meta['size'] as num?)?.toInt() ?? 0;
+    for (var start = 0; start < total; start += 400) {
+      final batch = _db.batch();
+      for (var i = start; i < total && i < start + 400; i++) {
+        batch.delete(doc.collection('chunks').doc('$i'));
+      }
+      await batch.commit();
+    }
+    final batch = _db.batch()
+      ..delete(doc)
+      ..set(_usage, {'fileBytes': FieldValue.increment(-size)},
+          SetOptions(merge: true));
+    await batch.commit();
+  }
+
+  /// File bytes in the database. If the total was never recorded (files
+  /// uploaded before v1.3), it is worked out once from the file list.
+  static Future<int> fileBytes({bool recount = false}) async {
+    if (!recount) {
+      final s = await _usage.get(const GetOptions(source: Source.server));
+      final v = (s.data()?['fileBytes'] as num?)?.toInt();
+      if (v != null && v >= 0) return v;
+    }
+    final files = await _db.collection('files').get();
+    final total = files.docs.fold<int>(
+        0, (acc, d) => acc + ((d.data()['size'] as num?)?.toInt() ?? 0));
+    await _usage.set({'fileBytes': total}, SetOptions(merge: true));
+    return total;
   }
 
   static bool isFirestoreFile(String url) => url.startsWith(fsScheme);

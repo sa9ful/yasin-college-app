@@ -13,6 +13,8 @@ import '../fees_screen.dart';
 import 'notice_editor_screen.dart';
 import 'publish_update_screen.dart';
 import 'staff_screen.dart';
+import 'storage_screen.dart';
+import '../../data/firestore_notice_repository.dart';
 
 /// Staff dashboard. What is shown depends on the signed-in role.
 class AdminHomeScreen extends StatelessWidget {
@@ -123,6 +125,13 @@ class _AdminBody extends StatelessWidget {
                       icon: Icons.group_rounded,
                       label: context.tr('ব্যবহারকারী', 'Users'),
                       onTap: () => _open(context, const StaffScreen()),
+                    ),
+                  if (role.canManageUsers)
+                    _ActionChip(
+                      icon: Icons.donut_large_rounded,
+                      label: context.tr(
+                          'জায়গা ও পুরনো নোটিশ', 'Space & old notices'),
+                      onTap: () => _open(context, const StorageScreen()),
                     ),
                   if (role.canManageUsers)
                     _ActionChip(
@@ -280,6 +289,16 @@ class _StatsCard extends StatefulWidget {
 class _StatsCardState extends State<_StatsCard> {
   late Future<({int installs, int staff, int activeStaff})> _f =
       StatsService.load();
+
+  @override
+  void initState() {
+    super.initState();
+    // Super Admin housekeeping: remove expired notices (once a day).
+    final repo = noticeRepository;
+    if (repo is FirestoreNoticeRepository) {
+      repo.autoCleanIfDue().catchError((_) => 0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

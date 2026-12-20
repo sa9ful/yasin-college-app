@@ -42,6 +42,7 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
       widget.notice?.category ?? widget.user.role.noticeCategories.first;
   late NoticeKind _kind = widget.notice?.kind ?? widget.initialKind;
   late bool _pinned = widget.notice?.pinned ?? false;
+  late bool _keep = widget.notice?.keepForever ?? false;
   late DateTime _date = widget.notice?.publishedAt ?? DateTime.now();
   late final List<NoticeAttachment> _attachments = [
     ...?widget.notice?.attachments
@@ -161,6 +162,7 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
         kind: _kind,
         publishedAt: _date,
         pinned: _pinned,
+        keepForever: _keep,
         attachments: _attachments,
         createdBy: widget.notice?.createdBy.isNotEmpty == true
             ? widget.notice!.createdBy
@@ -354,6 +356,16 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
               title: Text(context.tr('উপরে পিন করে রাখুন', 'Pin to top')),
               value: _pinned,
               onChanged: (v) => setState(() => _pinned = v),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(context.tr('স্থায়ী রাখুন', 'Keep permanently')),
+              subtitle: Text(context.tr(
+                  'টিক না দিলে ২ বছর পর নোটিশ ও ফাইল নিজে থেকে মুছে যাবে',
+                  'If unticked, the notice and its files are removed after 2 years')),
+              value: _keep,
+              onChanged: (v) => setState(() => _keep = v ?? false),
             ),
             const Divider(height: 24),
             Text(
