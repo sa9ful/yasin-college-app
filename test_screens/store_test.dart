@@ -27,6 +27,7 @@ Future<void> _font(String family, List<String> files) async {
 void main() {
   const out = 'build/store';
   setUpAll(() async {
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     await _font('Kalpurush', ['assets/fonts/Kalpurush.ttf']);
     await _font('Carlito',
