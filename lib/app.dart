@@ -19,6 +19,7 @@ class YasinCollegeApp extends StatelessWidget {
       child: ValueListenableBuilder<AppLang>(
         valueListenable: language,
         builder: (context, lang, _) => MaterialApp(
+          scrollBehavior: const _NoStretchScroll(),
           title: lang == AppLang.bn ? 'ইয়াছিন কলেজ' : 'Yasin College',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(lang),
@@ -27,4 +28,18 @@ class YasinCollegeApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// No rubber-band stretch or bounce when a list is pulled past its end.
+class _NoStretchScroll extends MaterialScrollBehavior {
+  const _NoStretchScroll();
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
 }
