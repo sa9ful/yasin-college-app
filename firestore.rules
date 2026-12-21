@@ -99,13 +99,36 @@ service cloud.firestore {
       allow write: if isSuper();
     }
 
-    // One +1 per phone, ever. Only the Super Admin can see the totals.
+    // One +1 per phone, ever. The total is shown on the dashboard.
     match /stats/app {
-      allow read: if isSuper();
+      allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['installs']) &&
         request.resource.data.installs == 1;
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['installs']) &&
         request.resource.data.installs == resource.data.installs + 1;
+    }
+
+    // Suggestions: anyone can send one; only the Super Admin can list them.
+    // The writer keeps the random id on the phone to read its status.
+    match /suggestions/{id} {
+      allow get: if true;
+      allow list: if isSuper();
+      allow create: if request.resource.data.keys().hasOnly(
+          ['text', 'name', 'who', 'status', 'mark', 'createdAt']) &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() >= 5 &&
+        request.resource.data.text.size() <= 1000 &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() <= 60 &&
+        request.resource.data.who in ['student', 'teacher', 'other'] &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.mark == '' &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isSuper() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'mark']) &&
+        request.resource.data.status in ['pending', 'approved'] &&
+        request.resource.data.mark in ['', 'done', 'consider'];
+      allow delete: if isSuper();
     }
 
     // Running total of file bytes, for the Super Admin's space chart.

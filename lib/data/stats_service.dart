@@ -22,6 +22,31 @@ class StatsService {
     }
   }
 
+  static const _kUsers = 'users_count';
+  static const _kUsersAt = 'users_count_at';
+
+  /// Number of phones using the app, for the dashboard. Reads the server at
+  /// most once every 6 hours; otherwise the saved number is shown.
+  static Future<int?> users({bool cachedOnly = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getInt(_kUsers);
+    final at = prefs.getInt(_kUsersAt) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - at <
+        const Duration(hours: 6).inMilliseconds;
+    if (cachedOnly || (fresh && saved != null)) return saved;
+    try {
+      final s = await _doc.get(const GetOptions(source: Source.server));
+      final n = (s.data()?['installs'] as num?)?.toInt();
+      if (n != null) {
+        await prefs.setInt(_kUsers, n);
+        await prefs.setInt(_kUsersAt, DateTime.now().millisecondsSinceEpoch);
+      }
+      return n ?? saved;
+    } catch (_) {
+      return saved;
+    }
+  }
+
   /// Installs, staff accounts, and staff accounts that are active.
   /// Costs about 4 reads.
   static Future<({int installs, int staff, int activeStaff})> load() async {

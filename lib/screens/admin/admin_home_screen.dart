@@ -14,6 +14,8 @@ import 'notice_editor_screen.dart';
 import 'publish_update_screen.dart';
 import 'staff_screen.dart';
 import 'storage_screen.dart';
+import 'suggestions_admin_screen.dart';
+import '../../data/suggestion_service.dart';
 import '../../data/firestore_notice_repository.dart';
 
 /// Staff dashboard. What is shown depends on the signed-in role.
@@ -125,6 +127,20 @@ class _AdminBody extends StatelessWidget {
                       icon: Icons.group_rounded,
                       label: context.tr('ব্যবহারকারী', 'Users'),
                       onTap: () => _open(context, const StaffScreen()),
+                    ),
+                  if (role.canManageUsers)
+                    FutureBuilder<int>(
+                      future:
+                          SuggestionService.pendingCount().catchError((_) => 0),
+                      builder: (context, snap) => _ActionChip(
+                        icon: Icons.forum_rounded,
+                        label: context.tr('পরামর্শ', 'Suggestions') +
+                            ((snap.data ?? 0) > 0
+                                ? ' (${formatNumber(snap.data!, context.lang)} ${context.tr('নতুন', 'new')})'
+                                : ''),
+                        onTap: () =>
+                            _open(context, const SuggestionsAdminScreen()),
+                      ),
                     ),
                   if (role.canManageUsers)
                     _ActionChip(

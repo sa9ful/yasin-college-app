@@ -25,6 +25,8 @@ import 'links_screen.dart';
 import 'cv/cv_form_screen.dart';
 import 'student_corner_screen.dart';
 import 'notices_screen.dart';
+import 'suggest/suggest_screen.dart';
+import '../data/stats_service.dart';
 
 class _Feature {
   const _Feature(this.bn, this.en, this.icon, this.color, this.open);
@@ -103,6 +105,8 @@ final _features = <_Feature>[
       Icons.quiz_rounded,
       const Color(0xFF0E7C66),
       (c) => _push(c, const NoticesScreen(kind: NoticeKind.questions))),
+  _Feature('পরামর্শ দিন', 'Suggestions', Icons.forum_rounded,
+      const Color(0xFF8E44AD), (c) => _push(c, const SuggestScreen())),
 ];
 
 class HomeScreen extends StatefulWidget {
@@ -215,7 +219,9 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                     const SizedBox(height: 8),
                     _stagger(0, _Header(bn: bn)),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 12),
+                    _stagger(0.08, const _UsersPill()),
+                    const SizedBox(height: 18),
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -332,4 +338,58 @@ class _TopIcon extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// "Total users: N" under the college name. Shows the saved number at once
+/// and refreshes it from the server at most every 6 hours.
+class _UsersPill extends StatefulWidget {
+  const _UsersPill();
+
+  @override
+  State<_UsersPill> createState() => _UsersPillState();
+}
+
+class _UsersPillState extends State<_UsersPill> {
+  int? _n;
+
+  @override
+  void initState() {
+    super.initState();
+    StatsService.users(cachedOnly: true).then((v) {
+      if (mounted && v != null) setState(() => _n = v);
+      return StatsService.users();
+    }).then((v) {
+      if (mounted && v != null) setState(() => _n = v);
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _n;
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: AppColors.sky,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.people_alt_rounded,
+              size: 18, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Text(
+            n == null
+                ? context.tr('মোট ব্যবহারকারী: …', 'Total users: …')
+                : context.tr(
+                    'মোট ব্যবহারকারী: ${formatNumber(n, context.lang)} জন',
+                    'Total users: ${formatNumber(n, context.lang)}'),
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryDark),
+          ),
+        ]),
+      ),
+    );
+  }
 }
