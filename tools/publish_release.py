@@ -76,18 +76,23 @@ def main():
     data = open(apk, "rb").read()
     size = len(data)
     total = max(1, -(-size // CHUNK))
-    fid = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(20))
+    # RESUME_FID=<id> RESUME_FROM=<n>: continue an upload that was cut off.
+    fid = os.environ.get("RESUME_FID") or "".join(
+        secrets.choice(string.ascii_letters + string.digits) for _ in range(20))
     fdoc = f"{root}/files/{fid}"
-    commit([{
-        "update": {"name": fdoc, "fields": {
-            "name": {"stringValue": f"yasin-college-{code}.apk"},
-            "size": {"integerValue": str(size)},
-            "chunks": {"integerValue": str(total)},
-            "uploadedBy": {"stringValue": uid},
-        }},
-        "updateTransforms": [{"fieldPath": "createdAt", "setToServerValue": "REQUEST_TIME"}],
-    }])
-    for start in range(0, total, PER_COMMIT):
+    first = int(os.environ.get("RESUME_FROM", "0"))
+    if not os.environ.get("RESUME_FID"):
+        commit([{
+            "update": {"name": fdoc, "fields": {
+                "name": {"stringValue": f"yasin-college-{code}.apk"},
+                "size": {"integerValue": str(size)},
+                "chunks": {"integerValue": str(total)},
+                "uploadedBy": {"stringValue": uid},
+            }},
+            "updateTransforms": [{"fieldPath": "createdAt", "setToServerValue": "REQUEST_TIME"}],
+        }])
+    print(f"  file id {fid}", flush=True)
+    for start in range(first, total, PER_COMMIT):
         writes = []
         for i in range(start, min(total, start + PER_COMMIT)):
             piece = data[i * CHUNK:(i + 1) * CHUNK]
