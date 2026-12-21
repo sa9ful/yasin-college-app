@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The file opener plugin asks for these, but the app only opens files
          it saved itself and picks files with the system picker, so none are
          needed (Google Play also restricts the media ones). -->

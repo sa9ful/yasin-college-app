@@ -39,3 +39,9 @@
 - A "release robot" account (role `publisher`, Firestore rules `isPublisher()`) can only write `config/app`, app files and the storage counter.
 - `python3 tools/publish_release.py APK CODE NAME [NOTES]` signs in as the robot and publishes; its sign-in file is kept outside the repo (project files, `signing/release-robot.properties`).
 - Phones check once on open and every 6 h; if newer, a pop-up asks every 3 minutes.
+
+## Notice notifications (v1.4, Spark plan, no server)
+- Saving a NEW notice also writes `lastId`, `lastTitleBn/En`, `lastCategory` to `config/meta`.
+- Phones run a WorkManager task about hourly, 7 am to 10 pm, that reads only `config/meta` over REST (1 read) and shows a local notification with the bundled chime (`res/raw/notice_chime.wav`) when `lastId` is new. Opening the app marks it seen.
+- Per-device choice of sections: 🔔 button on the dashboard.
+- With Blaze later, this can switch to Cloud Functions + FCM for instant delivery.

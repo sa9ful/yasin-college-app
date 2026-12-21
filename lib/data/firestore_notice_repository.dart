@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/notice.dart';
 import 'notice_repository.dart';
 import 'storage_service.dart';
+import 'notice_alerts.dart';
 
 /// Notices in the Firestore collection `notices`, tuned for very few reads.
 ///
@@ -88,6 +89,8 @@ class FirestoreNoticeRepository extends NoticeRepository {
         if (_last == null) _controller.add(_last = const []);
         return;
       }
+      // Anything the app has synced needs no background notification.
+      await NoticeAlerts.markSeen(meta.data());
       if (version == prefs.getInt(_kVersion) && cachedCount > 0) return;
 
       final since = prefs.getInt(_kSince) ?? 0;
@@ -113,19 +116,32 @@ class FirestoreNoticeRepository extends NoticeRepository {
     }
   }
 
-  WriteBatch _bump(WriteBatch b) => b
-    ..set(_meta, {'noticesVersion': FieldValue.serverTimestamp()},
+  WriteBatch _bump(WriteBatch b, [Notice? latest]) => b
+    ..set(
+        _meta,
+        {
+          'noticesVersion': FieldValue.serverTimestamp(),
+          // Read by phones in the background to show a notification.
+          if (latest != null) ...{
+            'lastId': latest.id,
+            'lastTitleBn': latest.titleBn,
+            'lastTitleEn': latest.titleEn,
+            'lastCategory': latest.category.name,
+            'lastKind': latest.kind.name,
+            'lastAt': FieldValue.serverTimestamp(),
+          },
+        },
         SetOptions(merge: true));
 
   @override
-  Future<void> save(Notice notice) async {
+  Future<void> save(Notice notice, {bool isNew = false}) async {
     final batch = _db.batch()
       ..set(_col.doc(notice.id), {
         ...notice.toMap(),
         'deleted': false,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    await _bump(batch).commit();
+    await _bump(batch, isNew ? notice : null).commit();
     await refresh(force: true);
   }
 

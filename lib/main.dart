@@ -8,6 +8,7 @@ import 'core/language.dart';
 import 'data/firestore_notice_repository.dart';
 import 'data/repositories.dart';
 import 'data/stats_service.dart';
+import 'data/notice_alerts.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -25,6 +26,7 @@ Future<void> main() async {
       noticeRepository = FirestoreNoticeRepository();
       AuthService.instance.start();
       StatsService.countInstallOnce();
+      NoticeAlerts.start();
     } catch (e) {
       debugPrint('Firebase not available, using sample notices: $e');
     }

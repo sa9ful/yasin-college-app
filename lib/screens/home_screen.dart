@@ -10,6 +10,10 @@ import '../widgets/feature_tile.dart';
 import '../widgets/language_toggle.dart';
 import '../widgets/credit_badge.dart';
 import '../widgets/update_watcher.dart';
+import '../data/notice_alerts.dart';
+import '../data/repositories.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'notice_detail_screen.dart';
 import '../auth/auth_service.dart';
 import 'about_screen.dart';
 import 'admin/admin_home_screen.dart';
@@ -116,7 +120,41 @@ class _HomeScreenState extends State<HomeScreen>
   )..forward();
 
   @override
+  void initState() {
+    super.initState();
+    NoticeAlerts.pendingNoticeId.addListener(_openPending);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openPending();
+      _askNotificationsOnce();
+    });
+  }
+
+  Future<void> _askNotificationsOnce() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('asked_notifications') == true) return;
+    await prefs.setBool('asked_notifications', true);
+    await NoticeAlerts.askPermission();
+  }
+
+  /// A tapped notification opens its notice.
+  Future<void> _openPending() async {
+    final id = NoticeAlerts.pendingNoticeId.value;
+    if (id == null || !mounted) return;
+    NoticeAlerts.pendingNoticeId.value = null;
+    await noticeRepository.refresh(force: true);
+    final list = await noticeRepository.watchNotices().first;
+    if (!mounted) return;
+    final match = list.where((n) => n.id == id);
+    _push(
+        context,
+        match.isEmpty
+            ? const NoticesScreen()
+            : NoticeDetailScreen(notice: match.first));
+  }
+
+  @override
   void dispose() {
+    NoticeAlerts.pendingNoticeId.removeListener(_openPending);
     _enter.dispose();
     super.dispose();
   }

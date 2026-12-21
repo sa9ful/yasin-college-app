@@ -15,7 +15,8 @@ abstract class NoticeRepository {
   String newId() => DateTime.now().microsecondsSinceEpoch.toString();
 
   /// Creates or replaces the notice with [Notice.id].
-  Future<void> save(Notice notice) => throw UnsupportedError('read-only');
+  Future<void> save(Notice notice, {bool isNew = false}) =>
+      throw UnsupportedError('read-only');
 
   Future<void> delete(String id) => throw UnsupportedError('read-only');
 }

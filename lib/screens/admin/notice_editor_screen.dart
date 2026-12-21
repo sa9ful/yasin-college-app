@@ -152,25 +152,27 @@ class _NoticeEditorScreenState extends State<NoticeEditorScreen> {
           _pending.remove(p);
         });
       }
-      await noticeRepository.save(Notice(
-        id: _id,
-        titleBn: _titleBn.text.trim(),
-        titleEn: _titleEn.text.trim(),
-        bodyBn: _bodyBn.text.trim(),
-        bodyEn: _bodyEn.text.trim(),
-        category: _category,
-        kind: _kind,
-        publishedAt: _date,
-        pinned: _pinned,
-        keepForever: _keep,
-        attachments: _attachments,
-        createdBy: widget.notice?.createdBy.isNotEmpty == true
-            ? widget.notice!.createdBy
-            : widget.user.uid,
-        createdByName: widget.notice?.createdByName.isNotEmpty == true
-            ? widget.notice!.createdByName
-            : widget.user.name,
-      ));
+      await noticeRepository.save(
+          Notice(
+            id: _id,
+            titleBn: _titleBn.text.trim(),
+            titleEn: _titleEn.text.trim(),
+            bodyBn: _bodyBn.text.trim(),
+            bodyEn: _bodyEn.text.trim(),
+            category: _category,
+            kind: _kind,
+            publishedAt: _date,
+            pinned: _pinned,
+            keepForever: _keep,
+            attachments: _attachments,
+            createdBy: widget.notice?.createdBy.isNotEmpty == true
+                ? widget.notice!.createdBy
+                : widget.user.uid,
+            createdByName: widget.notice?.createdByName.isNotEmpty == true
+                ? widget.notice!.createdByName
+                : widget.user.name,
+          ),
+          isNew: _isNew);
       messenger.showSnackBar(SnackBar(
           content: Text(bn ? 'নোটিশ প্রকাশ হয়েছে' : 'Notice published')));
       nav.pop();
