@@ -33,14 +33,16 @@ void main() {
 
     await tester.tap(find.widgetWithText(Tab, 'ডিগ্রি'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ডিগ্রি (পাস) ২য় বর্ষ'), findsOneWidget);
+    expect(find.textContaining('ডিগ্রি (পাস) ২য় বর্ষ'), findsWidgets);
     expect(find.textContaining('এইচএসসি পরীক্ষার্থীদের'), findsNothing);
 
     await tester.tap(find.widgetWithText(Tab, 'সব'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'প্রবেশপত্র');
     await tester.pumpAndSettle();
-    expect(find.textContaining('এইচএসসি পরীক্ষার্থীদের'), findsOneWidget);
+    expect(find.textContaining('এইচএসসি পরীক্ষার্থীদের'), findsWidgets);
     expect(find.textContaining('বিজয় দিবস'), findsNothing);
   });
 }

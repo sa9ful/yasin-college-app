@@ -42,38 +42,76 @@ class _NoticesScreenState extends State<NoticesScreen>
     super.dispose();
   }
 
+  bool _searching = false;
+  bool _newestFirst = true;
+
   @override
   Widget build(BuildContext context) {
+    final title = widget.kind == NoticeKind.notice
+        ? context.tr('নোটিশ', 'Notices')
+        : context.tr(widget.kind.bn, widget.kind.en);
     return Scaffold(
+      backgroundColor: AppColors.primary,
       appBar: AppBar(
-        title: Text(widget.kind == NoticeKind.notice
-            ? context.tr('নোটিশ বোর্ড', 'Notice Board')
-            : context.tr(widget.kind.bn, widget.kind.en)),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(116),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (v) => setState(() => _query = v),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: context.tr('খুঁজুন…', 'Search…'),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                          ),
-                  ),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        titleTextStyle: Theme.of(context)
+            .appBarTheme
+            .titleTextStyle
+            ?.copyWith(color: Colors.white),
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+                cursorColor: Colors.white,
+                decoration: InputDecoration(
+                  hintText: context.tr('খুঁজুন…', 'Search…'),
+                  hintStyle: const TextStyle(color: Colors.white70),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                 ),
-              ),
+              )
+            : Text(title),
+        actions: [
+          IconButton(
+            tooltip: context.tr('খুঁজুন', 'Search'),
+            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) {
+                _searchController.clear();
+                _query = '';
+              }
+            }),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFFF7F9FC),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: StreamBuilder<List<Notice>>(
+          stream: _stream,
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return _Message(
+                icon: Icons.cloud_off_rounded,
+                text: context.tr(
+                    'নোটিশ লোড করা যায়নি', 'Could not load notices'),
+              );
+            }
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final all = snap.data!.where((n) => n.kind == widget.kind).toList();
+            return Column(children: [
+              const SizedBox(height: 12),
               TabBar(
                 controller: _tabController,
                 isScrollable: true,
@@ -89,65 +127,70 @@ class _NoticesScreenState extends State<NoticesScreen>
                 labelStyle: Theme.of(context)
                     .textTheme
                     .titleSmall!
-                    .copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                    .copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
                 unselectedLabelStyle: Theme.of(context)
                     .textTheme
                     .titleSmall!
-                    .copyWith(fontSize: 15),
+                    .copyWith(fontSize: 14.5),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 18),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 16),
                 splashBorderRadius: BorderRadius.circular(20),
                 tabs: [
                   for (final c in _tabs)
                     Tab(
-                      height: 36,
+                      height: 34,
                       text: c == null
                           ? context.tr('সব', 'All')
                           : context.tr(c.bn, c.en),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-      body: StreamBuilder<List<Notice>>(
-        stream: _stream,
-        builder: (context, snap) {
-          if (snap.hasError) {
-            return _Message(
-              icon: Icons.cloud_off_rounded,
-              text:
-                  context.tr('নোটিশ লোড করা যায়নি', 'Could not load notices'),
-            );
-          }
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final all = snap.data!;
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              for (final c in _tabs)
-                _NoticeList(
-                  notices: all
-                      .where((n) => n.kind == widget.kind)
-                      .where((n) => c == null || n.category == c)
-                      .where((n) => n.matches(_query))
-                      .toList(),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (final c in _tabs)
+                      _NoticeList(
+                        total: all.length,
+                        newestFirst: _newestFirst,
+                        onSort: (v) => setState(() => _newestFirst = v),
+                        notices: sortNotices(all
+                            .where((n) => c == null || n.category == c)
+                            .where((n) => n.matches(_query))).let(_newestFirst),
+                      ),
+                  ],
                 ),
-            ],
-          );
-        },
+              ),
+            ]);
+          },
+        ),
       ),
     );
   }
 }
 
+extension on List<Notice> {
+  /// Pinned first, then by date in the chosen order.
+  List<Notice> let(bool newestFirst) {
+    if (newestFirst) return this;
+    final pinned = where((n) => n.pinned).toList();
+    final rest = where((n) => !n.pinned).toList()
+      ..sort((a, b) => a.publishedAt.compareTo(b.publishedAt));
+    return [...pinned, ...rest];
+  }
+}
+
 class _NoticeList extends StatelessWidget {
-  const _NoticeList({required this.notices});
+  const _NoticeList({
+    required this.notices,
+    required this.total,
+    required this.newestFirst,
+    required this.onSort,
+  });
   final List<Notice> notices;
+  final int total;
+  final bool newestFirst;
+  final ValueChanged<bool> onSort;
 
   @override
   Widget build(BuildContext context) {
@@ -161,28 +204,86 @@ class _NoticeList extends StatelessWidget {
       onRefresh: () => noticeRepository.refresh(force: true),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        itemCount: notices.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, i) => TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: Duration(milliseconds: 300 + 60 * i.clamp(0, 8)),
-          curve: Curves.easeOutCubic,
-          builder: (_, v, child) => Opacity(
-            opacity: v,
-            child: Transform.translate(
-                offset: Offset(0, 16 * (1 - v)), child: child),
-          ),
-          child: NoticeCard(
-            notice: notices[i],
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => NoticeDetailScreen(notice: notices[i]),
-            )),
-          ),
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        itemCount: notices.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(height: 14),
+        itemBuilder: (context, j) {
+          if (j == 0) return _header(context);
+          final i = j - 1;
+          return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(milliseconds: 300 + 60 * i.clamp(0, 8)),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, child) => Opacity(
+              opacity: v,
+              child: Transform.translate(
+                  offset: Offset(0, 16 * (1 - v)), child: child),
+            ),
+            child: NoticeCard(
+              notice: notices[i],
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => NoticeDetailScreen(notice: notices[i]),
+              )),
+            ),
+          );
+        },
       ),
     );
   }
+
+  Widget _header(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              context.tr(
+                  '${formatNumber(total, context.lang)}টির মধ্যে ${formatNumber(notices.length, context.lang)}টি নোটিশ',
+                  '${notices.length} of $total notices'),
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF5B6472)),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE1E6EE)),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<bool>(
+                value: newestFirst,
+                isDense: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium!
+                    .copyWith(fontSize: 13.5, color: const Color(0xFF1B2230)),
+                borderRadius: BorderRadius.circular(10),
+                items: [
+                  DropdownMenuItem(
+                      value: true,
+                      child: Row(children: [
+                        const Icon(Icons.tune_rounded, size: 17),
+                        const SizedBox(width: 6),
+                        Text(context.tr('নতুনগুলো আগে', 'Newest first')),
+                      ])),
+                  DropdownMenuItem(
+                      value: false,
+                      child: Row(children: [
+                        const Icon(Icons.tune_rounded, size: 17),
+                        const SizedBox(width: 6),
+                        Text(context.tr('পুরনোগুলো আগে', 'Oldest first')),
+                      ])),
+                ],
+                onChanged: (v) => onSort(v ?? true),
+              ),
+            ),
+          ),
+        ]),
+      );
 }
 
 class _Message extends StatelessWidget {

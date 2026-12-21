@@ -131,6 +131,65 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // ---- Fees, payments and online admission (v1.6) ----
+    function feeStaff() { return activeStaff() && role() in ['superAdmin', 'accountant']; }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+
+    // Fee list, admission fees and the college's bKash / Nagad numbers.
+    match /config/payment {
+      allow read: if true;
+      allow write: if feeStaff();
+    }
+
+    // Payments reported by students (mobile banking + TrxID).
+    match /payments/{id} {
+      allow get: if true;
+      allow list, update, delete: if feeStaff();
+      allow create: if request.resource.data.keys().hasOnly(['type', 'feeBn', 'feeEn',
+          'amount', 'level', 'session', 'department', 'className', 'roll', 'name',
+          'mobile', 'method', 'sender', 'trxId', 'status', 'createdAt']) &&
+        request.resource.data.type in ['application', 'admission'] &&
+        request.resource.data.amount is int &&
+        request.resource.data.amount > 0 && request.resource.data.amount <= 200000 &&
+        request.resource.data.method in ['bkash', 'nagad', 'rocket'] &&
+        shortStr(request.resource.data.trxId, 20) && request.resource.data.trxId.size() >= 6 &&
+        shortStr(request.resource.data.sender, 11) &&
+        shortStr(request.resource.data.mobile, 11) &&
+        shortStr(request.resource.data.roll, 30) &&
+        shortStr(request.resource.data.name, 80) &&
+        shortStr(request.resource.data.feeBn, 120) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time;
+    }
+
+    // Verified payments per student, written by the accountant.
+    match /invoices/{id} {
+      allow get: if true;
+      allow list, write: if feeStaff();
+    }
+
+    // Online admission forms. The id is {admissionRoll}_{mobile}.
+    function validAdmission(d, id) {
+      return d.size() <= 32 &&
+        d.admissionRoll is string && d.mobile is string &&
+        id == d.admissionRoll + '_' + d.mobile &&
+        d.level in [0, 1, 2, 3] &&
+        shortStr(d.nameBn, 80) && shortStr(d.nameEn, 80) &&
+        shortStr(d.presentAddress, 200) && shortStr(d.permanentAddress, 200) &&
+        d.status == 'pending' && d.updatedAt == request.time;
+    }
+    match /admissions/{id} {
+      allow get: if true;
+      allow list: if feeStaff();
+      allow create: if validAdmission(request.resource.data, id) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if feeStaff() || (
+        resource.data.status == 'pending' &&
+        validAdmission(request.resource.data, id) &&
+        request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isSuper();
+    }
+
     // Running total of file bytes, for the Super Admin's space chart.
     match /stats/storage {
       allow read: if isSuper();

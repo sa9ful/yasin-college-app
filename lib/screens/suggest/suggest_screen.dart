@@ -117,7 +117,10 @@ class _SuggestScreenState extends State<SuggestScreen> {
           Wrap(spacing: 8, children: [
             for (final w in const ['student', 'teacher', 'other'])
               ChoiceChip(
-                label: Text(_whoLabel(context, w)),
+                label: Text(_whoLabel(context, w),
+                    style: TextStyle(
+                        color: _who == w ? Colors.white : AppColors.primaryDark,
+                        fontWeight: FontWeight.w600)),
                 selected: _who == w,
                 onSelected: (_) => setState(() => _who = w),
               ),

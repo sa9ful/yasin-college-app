@@ -15,6 +15,10 @@ import 'publish_update_screen.dart';
 import 'staff_screen.dart';
 import 'storage_screen.dart';
 import 'suggestions_admin_screen.dart';
+import 'payments_admin_screen.dart';
+import 'admissions_admin_screen.dart';
+import '../../data/admission_service.dart';
+import '../../data/payment_service.dart';
 import '../../data/suggestion_service.dart';
 import '../../data/firestore_notice_repository.dart';
 
@@ -115,6 +119,34 @@ class _AdminBody extends StatelessWidget {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
+                  if (role.canManageFees)
+                    FutureBuilder<int>(
+                      future:
+                          AdmissionService.pendingCount().catchError((_) => 0),
+                      builder: (context, snap) => _ActionChip(
+                        icon: Icons.how_to_reg_rounded,
+                        label: context.tr('ভর্তি আবেদন', 'Admissions') +
+                            ((snap.data ?? 0) > 0
+                                ? ' (${formatNumber(snap.data!, context.lang)} ${context.tr('নতুন', 'new')})'
+                                : ''),
+                        onTap: () =>
+                            _open(context, const AdmissionsAdminScreen()),
+                      ),
+                    ),
+                  if (role.canManageFees)
+                    FutureBuilder<int>(
+                      future:
+                          PaymentService.pendingCount().catchError((_) => 0),
+                      builder: (context, snap) => _ActionChip(
+                        icon: Icons.price_check_rounded,
+                        label: context.tr('আবেদন ফি পেমেন্ট', 'Fee payments') +
+                            ((snap.data ?? 0) > 0
+                                ? ' (${formatNumber(snap.data!, context.lang)} ${context.tr('নতুন', 'new')})'
+                                : ''),
+                        onTap: () =>
+                            _open(context, const PaymentsAdminScreen()),
+                      ),
+                    ),
                   if (role.canManageFees)
                     _ActionChip(
                       icon: Icons.payments_rounded,

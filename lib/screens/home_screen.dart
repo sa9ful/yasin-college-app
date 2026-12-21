@@ -18,7 +18,6 @@ import '../auth/auth_service.dart';
 import 'about_screen.dart';
 import 'admin/admin_home_screen.dart';
 import 'admin/login_screen.dart';
-import 'fees_screen.dart';
 import 'update_sheet.dart';
 import 'contact_screen.dart';
 import 'links_screen.dart';
@@ -26,7 +25,11 @@ import 'cv/cv_form_screen.dart';
 import 'student_corner_screen.dart';
 import 'notices_screen.dart';
 import 'suggest/suggest_screen.dart';
-import '../data/stats_service.dart';
+import 'payfee/pay_fee_screen.dart';
+import 'admission/admission_screen.dart';
+import 'admission/admission_payment_screen.dart';
+import 'admission/form_download_screen.dart';
+import 'admission/invoice_check_screen.dart';
 
 class _Feature {
   const _Feature(this.bn, this.en, this.icon, this.color, this.open);
@@ -43,12 +46,8 @@ void _push(BuildContext context, Widget page) =>
 final _features = <_Feature>[
   _Feature('কলেজ নোটিশ', 'Notices', Icons.campaign_rounded,
       const Color(0xFFE8613C), (c) => _push(c, const NoticesScreen())),
-  _Feature(
-      'অনলাইন ভর্তি',
-      'Online Admission',
-      Icons.person_add_alt_1_rounded,
-      AppColors.primary,
-      (c) => _push(c, LinksScreen(groups: const [admissionLinks]))),
+  _Feature('অনলাইন ভর্তি', 'Online Admission', Icons.person_add_alt_1_rounded,
+      AppColors.primary, (c) => _push(c, const AdmissionScreen())),
   _Feature(
       'ফলাফল',
       'Results',
@@ -56,15 +55,13 @@ final _features = <_Feature>[
       const Color(0xFF0F9D8A),
       (c) => _push(c, LinksScreen(groups: const [resultLinks]))),
   _Feature('আবেদন ফি', 'Application Fee', Icons.receipt_long_rounded,
-      const Color(0xFF169B47), (c) => _push(c, const FeesScreen())),
-  _Feature('ভর্তি ফি', 'Admission Fee', Icons.payments_rounded,
-      const Color(0xFF2E8B6E), (c) => _push(c, const FeesScreen())),
-  _Feature(
-      'ফর্ম ডাউনলোড',
-      'Form Download',
-      Icons.file_download_rounded,
-      const Color(0xFF4F55D8),
-      (c) => _push(c, const NoticesScreen(kind: NoticeKind.form))),
+      const Color(0xFF169B47), (c) => _push(c, const PayFeeScreen())),
+  _Feature('ভর্তি পেমেন্ট', 'Admission Payment', Icons.payments_rounded,
+      const Color(0xFF2E8B6E), (c) => _push(c, const AdmissionPaymentScreen())),
+  _Feature('ফর্ম ডাউনলোড', 'Form Download', Icons.file_download_rounded,
+      const Color(0xFF4F55D8), (c) => _push(c, const FormDownloadScreen())),
+  _Feature('ইনভয়েস চেক', 'Invoice Check', Icons.request_quote_rounded,
+      const Color(0xFF1565C0), (c) => _push(c, const InvoiceCheckScreen())),
   _Feature(
       'ক্লাস রুটিন',
       'Class Routine',
@@ -219,9 +216,7 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                     const SizedBox(height: 8),
                     _stagger(0, _Header(bn: bn)),
-                    const SizedBox(height: 12),
-                    _stagger(0.08, const _UsersPill()),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -287,9 +282,9 @@ class _Header extends StatelessWidget {
       children: [
         Hero(
           tag: 'college-logo',
-          child: Image.asset('assets/images/logo.png', width: 150, height: 150),
+          child: Image.asset('assets/images/logo.png', width: 104, height: 104),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         Text(
           bn ? 'স্বাগতম' : 'Welcome',
           style: const TextStyle(fontSize: 15, color: AppColors.textSecondary),
@@ -338,58 +333,4 @@ class _TopIcon extends StatelessWidget {
           ),
         ),
       );
-}
-
-/// "Total users: N" under the college name. Shows the saved number at once
-/// and refreshes it from the server at most every 6 hours.
-class _UsersPill extends StatefulWidget {
-  const _UsersPill();
-
-  @override
-  State<_UsersPill> createState() => _UsersPillState();
-}
-
-class _UsersPillState extends State<_UsersPill> {
-  int? _n;
-
-  @override
-  void initState() {
-    super.initState();
-    StatsService.users(cachedOnly: true).then((v) {
-      if (mounted && v != null) setState(() => _n = v);
-      return StatsService.users();
-    }).then((v) {
-      if (mounted && v != null) setState(() => _n = v);
-    }).catchError((_) {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = _n;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: AppColors.sky,
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.people_alt_rounded,
-              size: 18, color: AppColors.primary),
-          const SizedBox(width: 6),
-          Text(
-            n == null
-                ? context.tr('মোট ব্যবহারকারী: …', 'Total users: …')
-                : context.tr(
-                    'মোট ব্যবহারকারী: ${formatNumber(n, context.lang)} জন',
-                    'Total users: ${formatNumber(n, context.lang)}'),
-            style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primaryDark),
-          ),
-        ]),
-      ),
-    );
-  }
 }

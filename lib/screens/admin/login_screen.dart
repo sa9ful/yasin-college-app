@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../auth/auth_service.dart';
 import '../../core/app_colors.dart';
 import '../../core/language.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/college_info.dart';
+import '../../widgets/form_kit.dart';
 import 'admin_home_screen.dart';
 
 /// Staff sign-in. If no Super Admin exists yet, offers first-time setup.
@@ -22,10 +26,17 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
   bool? _setupDone;
   bool _setupMode = false;
+  bool _remember = true;
 
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final saved = p.getString('login_email');
+      if (saved != null && mounted && _email.text.isEmpty) {
+        setState(() => _email.text = saved);
+      }
+    }).catchError((_) {});
     if (AuthService.firebaseReady) {
       AuthService.instance.isSetupDone().then((v) {
         if (mounted) setState(() => _setupDone = v);
@@ -56,6 +67,12 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       } else {
         await AuthService.instance.signIn(_email.text, _password.text);
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (_remember) {
+        await prefs.setString('login_email', _email.text.trim());
+      } else {
+        await prefs.remove('login_email');
       }
       nav.pushReplacement(
           MaterialPageRoute(builder: (_) => const AdminHomeScreen()));
@@ -103,70 +120,86 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_setupMode
-            ? context.tr('প্রথমবার সেটআপ', 'First-time setup')
-            : context.tr('স্টাফ লগইন', 'Staff Login')),
-      ),
-      body: Form(
+    return BluePage(
+      title: _setupMode ? context.tr('প্রথমবার সেটআপ', 'First-time setup') : '',
+      child: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          padding: const EdgeInsets.fromLTRB(24, 34, 24, 32),
           children: [
             Center(
-                child: Image.asset('assets/images/logo.png',
-                    width: 96, height: 96)),
-            const SizedBox(height: 12),
+              child: Container(
+                width: 112,
+                height: 112,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F2F6),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Image.asset('assets/images/logo.png'),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(context.tr('স্বাগতম', 'Welcome'),
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(context.tr(CollegeInfo.nameBn, CollegeInfo.nameEn),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827))),
+            const SizedBox(height: 6),
             Text(
               _setupMode
                   ? context.tr(
                       'এই অ্যাকাউন্টটি হবে সুপার অ্যাডমিন। পরে এখান থেকেই অন্য শিক্ষক ও হিসাবরক্ষকের অ্যাকাউন্ট খুলতে পারবেন।',
                       'This account becomes the Super Admin. You can then add teachers and the accountant.')
-                  : context.tr('শিক্ষক, হিসাবরক্ষক ও অ্যাডমিনদের জন্য',
-                      'For teachers, accountant and admins'),
+                  : context.tr('শিক্ষক, হিসাবরক্ষক ও অ্যাডমিনদের লগইন',
+                      'Login for teachers, accountant and admins'),
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(color: AppColors.textSecondary, fontSize: 15),
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 13.5),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 26),
             if (_setupMode) ...[
-              TextFormField(
+              FieldLabel(context.tr('আপনার নাম', 'Your name')),
+              KitText(
                 controller: _name,
-                decoration: InputDecoration(
-                  labelText: context.tr('আপনার নাম', 'Your name'),
-                  prefixIcon: const Icon(Icons.person_rounded),
-                ),
+                icon: Icons.person_outline_rounded,
+                hint: context.tr('আপনার নাম লিখুন', 'Enter your name'),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? context.tr('নাম লিখুন', 'Enter a name')
                     : null,
               ),
-              const SizedBox(height: 14),
             ],
+            FieldLabel(context.tr('ইমেইল', 'Email')),
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
-              decoration: InputDecoration(
-                labelText: context.tr('ইমেইল', 'Email'),
-                prefixIcon: const Icon(Icons.email_rounded),
-              ),
+              decoration: kitDecoration(Icons.person_outline_rounded,
+                  context.tr('আপনার ইমেইল দিন', 'Enter your email')),
               validator: (v) => (v ?? '').contains('@')
                   ? null
                   : context.tr('সঠিক ইমেইল লিখুন', 'Enter a valid email'),
             ),
-            const SizedBox(height: 14),
+            FieldLabel(context.tr('পাসওয়ার্ড', 'Password')),
             TextFormField(
               controller: _password,
               obscureText: _hidePassword,
               autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: context.tr('পাসওয়ার্ড', 'Password'),
-                prefixIcon: const Icon(Icons.lock_rounded),
+              decoration: kitDecoration(
+                      Icons.lock_outline_rounded,
+                      context.tr(
+                          'আপনার পাসওয়ার্ড লিখুন', 'Enter your password'))
+                  .copyWith(
                 suffixIcon: IconButton(
                   icon: Icon(_hidePassword
-                      ? Icons.visibility_rounded
-                      : Icons.visibility_off_rounded),
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined),
                   onPressed: () =>
                       setState(() => _hidePassword = !_hidePassword),
                 ),
@@ -176,33 +209,35 @@ class _LoginScreenState extends State<LoginScreen> {
                   : null,
               onFieldSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 22),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+            const SizedBox(height: 8),
+            if (!_setupMode)
+              InkWell(
+                onTap: () => setState(() => _remember = !_remember),
+                child: Row(children: [
+                  Checkbox(
+                    value: _remember,
+                    onChanged: (v) => setState(() => _remember = v ?? true),
+                  ),
+                  Text(context.tr('আমাকে মনে রাখুন', 'Remember me'),
+                      style: const TextStyle(fontSize: 15)),
+                ]),
               ),
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.4, color: Colors.white))
-                  : Text(
-                      _setupMode
-                          ? context.tr(
-                              'সুপার অ্যাডমিন তৈরি করুন', 'Create Super Admin')
-                          : context.tr('লগইন', 'Log in'),
-                      style: const TextStyle(fontSize: 17),
-                    ),
+            const SizedBox(height: 16),
+            GradientButton(
+              label: _setupMode
+                  ? context.tr('সুপার অ্যাডমিন তৈরি করুন', 'Create Super Admin')
+                  : context.tr('লগইন', 'Log in'),
+              busy: _busy,
+              onPressed: _submit,
             ),
+            const SizedBox(height: 10),
             if (!_setupMode)
               TextButton(
                 onPressed: _forgot,
                 child: Text(
-                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?')),
+                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?'),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
               ),
             if (_setupDone == false && !_setupMode) ...[
               const Divider(height: 32),
