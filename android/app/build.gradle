@@ -1,0 +1,77 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+// Release signing: android/key.properties on a build machine, or the
+// SIGNING_* environment variables in GitHub Actions. Never committed.
+def keyProps = new Properties()
+def keyPropsFile = rootProject.file("key.properties")
+if (keyPropsFile.exists()) {
+    keyPropsFile.withInputStream { keyProps.load(it) }
+}
+def signValue = { String prop, String env -> keyProps.getProperty(prop) ?: System.getenv(env) }
+def hasReleaseKey = signValue("storeFile", "SIGNING_STORE_FILE") != null
+
+android {
+    namespace = "bd.gov.yasincollege.yasin_college"
+    compileSdk = 36
+    ndkVersion = "27.0.12077973"
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // Needed by the notifications plugin.
+        coreLibraryDesugaringEnabled true
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "bd.gov.yasincollege.yasin_college"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = 24
+        targetSdk = 36
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile = file(signValue("storeFile", "SIGNING_STORE_FILE"))
+                storePassword = signValue("storePassword", "SIGNING_STORE_PASSWORD")
+                keyAlias = signValue("keyAlias", "SIGNING_KEY_ALIAS")
+                keyPassword = signValue("keyPassword", "SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // sideload: the APK shared by link, updates itself from the app.
+    // play: the Google Play build (AAB), updated by the Play Store.
+    flavorDimensions += "store"
+    productFlavors {
+        sideload { dimension = "store" }
+        play { dimension = "store" }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
+}

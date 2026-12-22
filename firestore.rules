@@ -1,0 +1,199 @@
+rules_version = '2';
+
+// Roles live in users/{uid}.role:
+// superAdmin, accountant, intermediateTeacher, honoursTeacher, degreeTeacher
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function me() { return get(profilePath()).data; }
+    function activeStaff() { return hasProfile() && me().active == true; }
+    function role() { return me().role; }
+    function isSuper() { return activeStaff() && role() == 'superAdmin'; }
+    // Release robot: can only upload app files and publish config/app.
+    function isPublisher() { return activeStaff() && role() == 'publisher'; }
+
+    // Must match UserRole.noticeCategories in the app.
+    function canPost(cat) {
+      return activeStaff() && (
+        role() in ['superAdmin', 'accountant'] ||
+        (role() == 'intermediateTeacher' && cat == 'intermediate') ||
+        (role() == 'honoursTeacher' && cat == 'honours') ||
+        (role() == 'degreeTeacher' && cat == 'degree'));
+    }
+    function canEditExisting(data) {
+      return canPost(data.category) &&
+        (role() != 'accountant' || data.createdBy == request.auth.uid);
+    }
+    function validNotice(d) {
+      return d.titleBn is string && d.titleBn.size() > 0 && d.titleBn.size() < 500 &&
+        d.category in ['intermediate', 'honours', 'degree'] &&
+        d.pinned is bool && d.attachments is list && d.attachments.size() <= 20;
+    }
+
+    match /notices/{id} {
+      allow read: if true;
+      allow create: if canPost(request.resource.data.category) &&
+        validNotice(request.resource.data) &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update: if canEditExisting(resource.data) &&
+        canPost(request.resource.data.category) &&
+        validNotice(request.resource.data) &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if canEditExisting(resource.data);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
+      // First Super Admin: only while setup is not done, together with config/setup.
+      allow create: if isSuper() || (
+        signedIn() && request.auth.uid == uid &&
+        request.resource.data.role == 'superAdmin' &&
+        request.resource.data.active == true &&
+        !exists(/databases/$(database)/documents/config/setup) &&
+        existsAfter(/databases/$(database)/documents/config/setup));
+      allow update, delete: if isSuper() && request.auth.uid != uid;
+    }
+
+    match /fees/{id} {
+      allow read: if true;
+      allow write: if activeStaff() && role() in ['superAdmin', 'accountant'];
+    }
+
+    match /config/setup {
+      allow read: if true;
+      allow create: if signedIn() &&
+        request.resource.data.superAdmin == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superAdmin';
+      allow update, delete: if false;
+    }
+
+    match /config/app {
+      allow read: if true;
+      allow write: if isSuper() || isPublisher();
+    }
+
+    // Free-plan file storage: each file is split into ~700 KB chunks.
+    match /files/{fileId} {
+      allow read: if true;
+      allow create: if activeStaff() && request.resource.data.uploadedBy == request.auth.uid;
+      allow delete: if activeStaff();
+      match /chunks/{n} {
+        allow read: if true;
+        allow create, delete: if activeStaff();
+      }
+    }
+
+    // noticesVersion changes on every notice save, so phones read 1 doc
+    // to know whether anything is new.
+    match /config/meta {
+      allow read: if true;
+      allow write: if activeStaff();
+    }
+
+    // Feature switches, e.g. which file storage to use.
+    match /config/features {
+      allow read: if true;
+      allow write: if isSuper();
+    }
+
+    // One +1 per phone, ever. The total is shown on the dashboard.
+    match /stats/app {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['installs']) &&
+        request.resource.data.installs == 1;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['installs']) &&
+        request.resource.data.installs == resource.data.installs + 1;
+    }
+
+    // Suggestions: anyone can send one; only the Super Admin can list them.
+    // The writer keeps the random id on the phone to read its status.
+    match /suggestions/{id} {
+      allow get: if true;
+      allow list: if isSuper();
+      allow create: if request.resource.data.keys().hasOnly(
+          ['text', 'name', 'who', 'status', 'mark', 'createdAt']) &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() >= 5 &&
+        request.resource.data.text.size() <= 1000 &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() <= 60 &&
+        request.resource.data.who in ['student', 'teacher', 'other'] &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.mark == '' &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isSuper() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'mark']) &&
+        request.resource.data.status in ['pending', 'approved'] &&
+        request.resource.data.mark in ['', 'done', 'consider'];
+      allow delete: if isSuper();
+    }
+
+    // ---- Fees, payments and online admission (v1.6) ----
+    function feeStaff() { return activeStaff() && role() in ['superAdmin', 'accountant']; }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+
+    // Fee list, admission fees and the college's bKash / Nagad numbers.
+    match /config/payment {
+      allow read: if true;
+      allow write: if feeStaff();
+    }
+
+    // Payments reported by students (mobile banking + TrxID).
+    match /payments/{id} {
+      allow get: if true;
+      allow list, update, delete: if feeStaff();
+      allow create: if request.resource.data.keys().hasOnly(['type', 'feeBn', 'feeEn',
+          'amount', 'level', 'session', 'department', 'className', 'roll', 'name',
+          'mobile', 'method', 'sender', 'trxId', 'status', 'createdAt']) &&
+        request.resource.data.type in ['application', 'admission'] &&
+        request.resource.data.amount is int &&
+        request.resource.data.amount > 0 && request.resource.data.amount <= 200000 &&
+        request.resource.data.method in ['bkash', 'nagad', 'rocket'] &&
+        shortStr(request.resource.data.trxId, 20) && request.resource.data.trxId.size() >= 6 &&
+        shortStr(request.resource.data.sender, 11) &&
+        shortStr(request.resource.data.mobile, 11) &&
+        shortStr(request.resource.data.roll, 30) &&
+        shortStr(request.resource.data.name, 80) &&
+        shortStr(request.resource.data.feeBn, 120) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time;
+    }
+
+    // Verified payments per student, written by the accountant.
+    match /invoices/{id} {
+      allow get: if true;
+      allow list, write: if feeStaff();
+    }
+
+    // Online admission forms. The id is {admissionRoll}_{mobile}.
+    function validAdmission(d, id) {
+      return d.size() <= 32 &&
+        d.admissionRoll is string && d.mobile is string &&
+        id == d.admissionRoll + '_' + d.mobile &&
+        d.level in [0, 1, 2, 3] &&
+        shortStr(d.nameBn, 80) && shortStr(d.nameEn, 80) &&
+        shortStr(d.presentAddress, 200) && shortStr(d.permanentAddress, 200) &&
+        d.status == 'pending' && d.updatedAt == request.time;
+    }
+    match /admissions/{id} {
+      allow get: if true;
+      allow list: if feeStaff();
+      allow create: if validAdmission(request.resource.data, id) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if feeStaff() || (
+        resource.data.status == 'pending' &&
+        validAdmission(request.resource.data, id) &&
+        request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isSuper();
+    }
+
+    // Running total of file bytes, for the Super Admin's space chart.
+    match /stats/storage {
+      allow read: if isSuper();
+      allow write: if activeStaff();
+    }
+  }
+}
