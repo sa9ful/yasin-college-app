@@ -101,8 +101,21 @@ class FileViewerScreen extends StatefulWidget {
   State<FileViewerScreen> createState() => _FileViewerScreenState();
 }
 
+/// About 3x the page size, capped so huge pages don't run out of memory.
+Future<PdfPageImage?> _sharpPage(PdfPage page) {
+  final scale = (3200 / (page.width > page.height ? page.width : page.height))
+      .clamp(1.0, 3.5);
+  return page.render(
+    width: page.width * scale,
+    height: page.height * scale,
+    format: PdfPageImageFormat.jpeg,
+    quality: 95,
+    backgroundColor: '#ffffff',
+  );
+}
+
 class _FileViewerScreenState extends State<FileViewerScreen> {
-  PdfControllerPinch? _pdf;
+  PdfController? _pdf;
   int _page = 1;
   int _pages = 0;
 
@@ -110,8 +123,7 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
   void initState() {
     super.initState();
     if (widget.type == AttachmentType.pdf) {
-      _pdf =
-          PdfControllerPinch(document: PdfDocument.openFile(widget.file.path));
+      _pdf = PdfController(document: PdfDocument.openFile(widget.file.path));
     }
   }
 
@@ -162,11 +174,17 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
               child: Center(child: Image.file(widget.file)),
             )
           : Stack(children: [
-              PdfViewPinch(
+              // Pages are drawn as sharp pictures (3x) so small Bangla text
+              // stays readable; pinch to zoom.
+              PdfView(
                 controller: _pdf!,
+                scrollDirection: Axis.vertical,
+                renderer: _sharpPage,
+                backgroundDecoration:
+                    const BoxDecoration(color: Color(0xFFE9EEF6)),
                 onDocumentLoaded: (d) => setState(() => _pages = d.pagesCount),
                 onPageChanged: (p) => setState(() => _page = p),
-                builders: PdfViewPinchBuilders<DefaultBuilderOptions>(
+                builders: PdfViewBuilders<DefaultBuilderOptions>(
                   options: const DefaultBuilderOptions(),
                   errorBuilder: (_, __) => Center(
                       child: Text(context.tr(
